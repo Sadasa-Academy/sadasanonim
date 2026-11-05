@@ -45,6 +45,8 @@ sadasanonim = ["profiles/*.yaml", "dictionaries/*.txt", "dictionaries/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# agar uji tetap jalan dari source walau paket belum ter-install di interpreter yang dipakai pytest
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 130
