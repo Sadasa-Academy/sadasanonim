@@ -1,0 +1,83 @@
+# Nama provinsi dan kota besar di Indonesia — dipakai untuk generalisasi alamat ("→ Kota X").
+# v1 memuat provinsi dan kota utama. Data lengkap kode wilayah Kemendagri direncanakan sebagai
+# berkas terpisah (lihat SUMBER.md).
+aceh
+sumatera utara
+sumatera barat
+riau
+jambi
+sumatera selatan
+bengkulu
+lampung
+kepulauan bangka belitung
+kepulauan riau
+dki jakarta
+jakarta
+jakarta pusat
+jakarta utara
+jakarta barat
+jakarta selatan
+jakarta timur
+jawa barat
+jawa tengah
+di yogyakarta
+yogyakarta
+jawa timur
+banten
+bali
+nusa tenggara barat
+nusa tenggara timur
+kalimantan barat
+kalimantan tengah
+kalimantan selatan
+kalimantan timur
+kalimantan utara
+sulawesi utara
+sulawesi tengah
+sulawesi selatan
+sulawesi tenggara
+gorontalo
+sulawesi barat
+maluku
+maluku utara
+papua
+papua barat
+papua selatan
+papua tengah
+papua pegunungan
+papua barat daya
+bandung
+bekasi
+bogor
+depok
+tangerang
+tangerang selatan
+surabaya
+semarang
+medan
+makassar
+palembang
+denpasar
+malang
+solo
+surakarta
+batam
+pekanbaru
+padang
+balikpapan
+samarinda
+pontianak
+banjarmasin
+manado
+kupang
+mataram
+jayapura
+ambon
+sleman
+bantul
+cirebon
+sukabumi
+cimahi
+karawang
+serang
+cilegon

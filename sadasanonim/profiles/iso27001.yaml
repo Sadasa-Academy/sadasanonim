@@ -1,0 +1,94 @@
+# Profil ISO/IEC 27001:2022.
+#
+# ISO 27001 tidak mendefinisikan daftar jenis data pribadi; standar ini mengatur kontrol keamanan
+# informasi. Profil ini diturunkan dari kontrol Annex A yang relevan:
+#   A.5.12 Classification of information   → label klasifikasi, kata kunci rahasia
+#   A.5.34 Privacy and protection of PII   → PII inti (mengacu ISO/IEC 29100) — diambil dari profil UU PDP
+#   A.8.10 Information deletion            → metadata & data tersembunyi (ditangani adapter)
+#   A.8.11 Data masking                    → teknik masking/pseudonimisasi
+#
+# `sertakan` mengambil kategori PII dari profil lain sehingga satu kategori tidak didefinisikan dua kali.
+
+profil: iso27001
+nama: "ISO/IEC 27001:2022"
+versi: 1
+
+sertakan:
+  uu_pdp: [nama_lengkap, nik, nomor_paspor, tanggal_lahir, npwp, alamat_rumah, nomor_telepon, alamat_email,
+           ip_address, device_id, username, nomor_rekening]
+
+kategori:
+  - id: kredensial_secret
+    nomor: null
+    kelompok: ISO 27001
+    nama: Kredensial & secret
+    klasifikasi: iso
+    label_token: SECRET
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [kredensial]
+    header: [password, kata sandi, sandi, pwd, passwd, secret, api key, api_key, apikey, token, access token,
+             private key, client secret, pin]
+    catatan: "A.5.17 Authentication information · A.8.11. Tidak pernah disimpan di vault."
+
+  - id: infrastruktur_internal
+    nomor: null
+    kelompok: ISO 27001
+    nama: Hostname & IP internal
+    klasifikasi: iso
+    label_token: HOST
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [ip_privat, hostname_internal, mac_address]
+    header: [hostname, host, server, nama server, ip server, ip internal, mac, mac address, fqdn, endpoint internal]
+    catatan: "A.8.20 Networks security · A.8.21 Security of network services."
+
+  - id: url_internal
+    nomor: null
+    kelompok: ISO 27001
+    nama: URL internal
+    klasifikasi: iso
+    label_token: URL
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [url_internal]
+    header: [url internal, intranet, internal url, jdbc, connection string]
+
+  - id: identitas_organisasi
+    nomor: null
+    kelompok: ISO 27001
+    nama: ID karyawan, CIF & nomor kontrak
+    klasifikasi: iso
+    label_token: ID_ORG
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [id_organisasi]
+    header: [nip, nik karyawan, id karyawan, employee id, no pegawai, nomor pegawai, cif, no cif, nomor cif,
+             customer id, id nasabah, no nasabah, nomor nasabah, no kontrak, nomor kontrak, no perjanjian,
+             nomor perjanjian, no pk, nomor pk, no polis, nomor polis, no aplikasi]
+
+  - id: label_klasifikasi
+    nomor: null
+    kelompok: ISO 27001
+    nama: Label klasifikasi
+    klasifikasi: iso
+    label_token: KLASIFIKASI
+    teknik: biarkan
+    dapat_dipulihkan: false
+    detektor: [label_klasifikasi]
+    header: []
+    catatan: >-
+      A.5.12/A.5.13. Default "biarkan": label tidak dihapus, tetapi dilaporkan agar pengguna sadar
+      dokumen berklasifikasi sedang dibagikan.
+
+  - id: kata_kunci_kustom
+    nomor: null
+    kelompok: ISO 27001
+    nama: Kata kunci kustom
+    klasifikasi: iso
+    label_token: RAHASIA
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [kata_kunci]
+    header: []
+    catatan: Nama proyek, nama klien, codename — diatur pengguna di pengaturan atau preset.

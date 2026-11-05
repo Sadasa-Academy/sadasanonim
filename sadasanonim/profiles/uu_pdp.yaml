@@ -1,0 +1,611 @@
+# Profil UU PDP — UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
+#
+# Daftar ini mengikuti inventarisasi 48 jenis data pribadi (contoh operasional, bukan daftar resmi
+# kategori dalam Pasal 4). Klasifikasi:
+#   spesifik — Pasal 4 ayat (2): kesehatan, biometrik, genetika, catatan kejahatan, data anak,
+#              keuangan pribadi.
+#   umum     — Pasal 4 ayat (3) dan data lain yang dapat mengidentifikasi seseorang (sendiri atau
+#              bila dikombinasikan).
+#
+# Kolom per kategori:
+#   id               pengenal unik (dipakai di preset & kode)
+#   nomor            nomor urut di inventarisasi 48 jenis (null = tambahan)
+#   teknik           default: redaksi | masking | generalisasi | pseudonim | sintetis | hmac | biarkan
+#   dapat_dipulihkan default untuk vault (data spesifik selalu false secara default)
+#   detektor         nama detektor di sadasanonim/detectors (lihat registry.py)
+#   header           alias nama kolom untuk data tabular (dicocokkan secara fuzzy, tanpa huruf besar/kecil)
+#   catatan          penjelasan untuk pengguna / auditor
+
+profil: uu_pdp
+nama: "UU PDP (UU No. 27 Tahun 2022)"
+versi: 1
+
+kategori:
+  # ── Identitas ──────────────────────────────────────────────────────────────
+  - id: nama_lengkap
+    nomor: 1
+    kelompok: Identitas
+    nama: Nama lengkap
+    klasifikasi: umum
+    label_token: NAMA
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [nama]
+    header: [nama, nama lengkap, full name, name, nama nasabah, nama debitur, nama pegawai, nama karyawan,
+             nama pemohon, nama peserta, nama pelanggan, customer name, nama ibu kandung, nama ayah, nama ibu,
+             nama pasangan, nama ahli waris, atas nama, nama penanggung jawab, contact name, nama kontak]
+
+  - id: nik
+    nomor: 2
+    kelompok: Identitas
+    nama: NIK
+    klasifikasi: umum
+    label_token: NIK
+    teknik: masking
+    dapat_dipulihkan: false
+    detektor: [nik]
+    header: [nik, no nik, nomor nik, nomor induk kependudukan, no ktp, nomor ktp, ktp, id number, national id]
+
+  - id: nomor_kk
+    nomor: 3
+    kelompok: Identitas
+    nama: Nomor KK
+    klasifikasi: umum
+    label_token: KK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [nomor_kk]
+    header: [no kk, nomor kk, kk, nomor kartu keluarga, no kartu keluarga]
+
+  - id: nomor_paspor
+    nomor: 4
+    kelompok: Identitas
+    nama: Nomor paspor
+    klasifikasi: umum
+    label_token: PASPOR
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [paspor]
+    header: [paspor, no paspor, nomor paspor, passport, passport number, passport no]
+
+  - id: jenis_kelamin
+    nomor: 5
+    kelompok: Identitas
+    nama: Jenis kelamin
+    klasifikasi: umum
+    label_token: JENIS_KELAMIN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [jenis_kelamin]
+    header: [jenis kelamin, jk, gender, sex, kelamin, l/p]
+
+  - id: kewarganegaraan
+    nomor: 6
+    kelompok: Identitas
+    nama: Kewarganegaraan
+    klasifikasi: umum
+    label_token: KEWARGANEGARAAN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [kewarganegaraan]
+    header: [kewarganegaraan, warga negara, nationality, citizenship, wni/wna]
+
+  - id: agama
+    nomor: 7
+    kelompok: Identitas
+    nama: Agama
+    klasifikasi: umum
+    label_token: AGAMA
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [agama]
+    header: [agama, religion, kepercayaan]
+
+  - id: status_perkawinan
+    nomor: 8
+    kelompok: Identitas
+    nama: Status perkawinan
+    klasifikasi: umum
+    label_token: STATUS_KAWIN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [status_perkawinan]
+    header: [status perkawinan, status kawin, status pernikahan, marital status, status nikah]
+
+  - id: tanggal_lahir
+    nomor: null
+    kelompok: Identitas
+    nama: Tempat & tanggal lahir
+    klasifikasi: umum
+    label_token: TGL_LAHIR
+    teknik: generalisasi
+    dapat_dipulihkan: false
+    detektor: [tanggal_lahir]
+    header: [tanggal lahir, tgl lahir, tgl. lahir, tempat tanggal lahir, tempat/tgl lahir, ttl, date of birth, dob,
+             birth date, birthdate, tempat lahir]
+    catatan: >-
+      Tambahan di luar 48 jenis. Tanggal lahir adalah pengenal kuat bila dikombinasikan (Pasal 4 ayat 3)
+      dan dipakai untuk mendeteksi data anak (usia < 18 tahun).
+
+  - id: npwp
+    nomor: null
+    kelompok: Identitas
+    nama: NPWP
+    klasifikasi: umum
+    label_token: NPWP
+    teknik: masking
+    dapat_dipulihkan: false
+    detektor: [npwp]
+    header: [npwp, no npwp, nomor npwp, tax id, nomor pokok wajib pajak]
+    catatan: Tambahan di luar 48 jenis — nomor identitas perpajakan individu.
+
+  # ── Kontak ─────────────────────────────────────────────────────────────────
+  - id: alamat_rumah
+    nomor: 9
+    kelompok: Kontak
+    nama: Alamat rumah
+    klasifikasi: umum
+    label_token: ALAMAT
+    teknik: generalisasi
+    dapat_dipulihkan: false
+    detektor: [alamat]
+    header: [alamat, alamat rumah, alamat tinggal, alamat domisili, domisili, address, home address,
+             alamat ktp, alamat sesuai ktp, alamat korespondensi, alamat lengkap]
+
+  - id: nomor_telepon
+    nomor: 10
+    kelompok: Kontak
+    nama: Nomor telepon
+    klasifikasi: umum
+    label_token: TELEPON
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [telepon]
+    header: [telepon, no telepon, nomor telepon, no hp, nomor hp, hp, handphone, telp, no telp, phone,
+             phone number, mobile, whatsapp, no wa, nomor wa, kontak]
+
+  - id: alamat_email
+    nomor: 11
+    kelompok: Kontak
+    nama: Alamat email
+    klasifikasi: umum
+    label_token: EMAIL
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [email]
+    header: [email, e-mail, alamat email, surel, email address]
+
+  # ── Lokasi ─────────────────────────────────────────────────────────────────
+  - id: data_gps
+    nomor: 12
+    kelompok: Lokasi
+    nama: Data GPS
+    klasifikasi: umum
+    label_token: GPS
+    teknik: generalisasi
+    dapat_dipulihkan: false
+    detektor: [koordinat]
+    header: [koordinat, gps, lokasi gps, latitude, longitude, lat, lon, lng, lat/long, geolocation]
+
+  - id: riwayat_perjalanan
+    nomor: 13
+    kelompok: Lokasi
+    nama: Riwayat perjalanan
+    klasifikasi: umum
+    label_token: PERJALANAN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [riwayat perjalanan, location history, travel history, riwayat lokasi, check in, check-in location]
+
+  # ── Digital ────────────────────────────────────────────────────────────────
+  - id: ip_address
+    nomor: 14
+    kelompok: Digital
+    nama: IP address
+    klasifikasi: umum
+    label_token: IP
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [ip_publik]
+    header: [ip, ip address, alamat ip, client ip, ip pengguna, source ip, remote addr, remote_addr]
+
+  - id: device_id
+    nomor: 15
+    kelompok: Digital
+    nama: Device ID
+    klasifikasi: umum
+    label_token: DEVICE
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [imei, device_id]
+    header: [imei, device id, device_id, id perangkat, advertising id, idfa, gaid, android id, udid]
+
+  - id: username
+    nomor: 16
+    kelompok: Digital
+    nama: Username
+    klasifikasi: umum
+    label_token: USERNAME
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: [username]
+    header: [username, user name, user_name, nama pengguna, user id, user_id, userid, akun, login, handle]
+
+  - id: riwayat_browsing
+    nomor: 17
+    kelompok: Digital
+    nama: Riwayat browsing
+    klasifikasi: umum
+    label_token: BROWSING
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [riwayat browsing, browsing history, url dikunjungi, visited url, history url, browser history]
+
+  - id: aktivitas_akun
+    nomor: 18
+    kelompok: Digital
+    nama: Aktivitas akun
+    klasifikasi: umum
+    label_token: AKTIVITAS
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [last login, last_login, login terakhir, riwayat login, login history, aktivitas, activity log,
+             last seen, waktu login]
+
+  - id: data_perilaku
+    nomor: 19
+    kelompok: Digital
+    nama: Data perilaku
+    klasifikasi: umum
+    label_token: PERILAKU
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [perilaku, behavior, behaviour, segmen perilaku, user behavior, minat, interest, preferensi pengguna]
+
+  # ── Visual ─────────────────────────────────────────────────────────────────
+  - id: foto_individu
+    nomor: 20
+    kelompok: Visual
+    nama: Foto individu
+    klasifikasi: umum
+    label_token: FOTO
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [foto, photo, pas foto, foto profil, profile picture, selfie, foto ktp]
+    catatan: Gambar tertanam di DOCX/XLSX diganti placeholder bila opsi "hapus gambar" aktif.
+
+  - id: video_individu
+    nomor: 21
+    kelompok: Visual
+    nama: Video individu
+    klasifikasi: umum
+    label_token: VIDEO
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [video, rekaman, cctv, rekaman cctv]
+    catatan: Berkas video tidak diproses di v1; tautan/nama berkas video di kolom terkait diredaksi.
+
+  # ── Pekerjaan ──────────────────────────────────────────────────────────────
+  - id: riwayat_pekerjaan
+    nomor: 22
+    kelompok: Pekerjaan
+    nama: Riwayat pekerjaan
+    klasifikasi: umum
+    label_token: PEKERJAAN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [riwayat pekerjaan, pengalaman kerja, employment history, work history, pekerjaan sebelumnya,
+             tempat kerja, nama perusahaan tempat bekerja, employer]
+
+  - id: jabatan
+    nomor: 23
+    kelompok: Pekerjaan
+    nama: Jabatan
+    klasifikasi: umum
+    label_token: JABATAN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [jabatan]
+    header: [jabatan, posisi, position, job title, title jabatan, pangkat]
+
+  - id: evaluasi_karyawan
+    nomor: 24
+    kelompok: Pekerjaan
+    nama: Evaluasi karyawan
+    klasifikasi: umum
+    label_token: EVALUASI
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [nilai kinerja, penilaian kinerja, performance, performance rating, appraisal, kpi individu,
+             evaluasi, rating kinerja, catatan atasan]
+
+  # ── Pendidikan ─────────────────────────────────────────────────────────────
+  - id: riwayat_pendidikan
+    nomor: 25
+    kelompok: Pendidikan
+    nama: Riwayat pendidikan
+    klasifikasi: umum
+    label_token: PENDIDIKAN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [pendidikan, riwayat pendidikan, pendidikan terakhir, education, sekolah, universitas, almamater,
+             asal sekolah, kampus]
+
+  - id: nilai_akademik
+    nomor: 26
+    kelompok: Pendidikan
+    nama: Nilai akademik
+    klasifikasi: umum
+    label_token: NILAI
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [nilai_akademik]
+    header: [ipk, gpa, nilai, nilai akhir, transkrip, rapor, nilai rapor, nilai ujian]
+
+  - id: ijazah
+    nomor: 27
+    kelompok: Pendidikan
+    nama: Ijazah
+    klasifikasi: umum
+    label_token: IJAZAH
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [ijazah]
+    header: [no ijazah, nomor ijazah, ijazah, nomor seri ijazah, pin ijazah]
+
+  # ── Kesehatan (spesifik) ───────────────────────────────────────────────────
+  - id: riwayat_penyakit
+    nomor: 28
+    kelompok: Kesehatan
+    nama: Riwayat penyakit
+    klasifikasi: spesifik
+    label_token: KESEHATAN
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [istilah_medis]
+    header: [riwayat penyakit, penyakit, diagnosa, diagnosis, keluhan, kondisi kesehatan, medical history,
+             riwayat kesehatan, alergi, disabilitas]
+
+  - id: rekam_medis
+    nomor: 29
+    kelompok: Kesehatan
+    nama: Rekam medis
+    klasifikasi: spesifik
+    label_token: REKAM_MEDIS
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [rekam_medis]
+    header: [rekam medis, no rm, nomor rekam medis, medical record, mrn, kode icd, icd-10, icd10, tindakan medis]
+
+  - id: hasil_laboratorium
+    nomor: 30
+    kelompok: Kesehatan
+    nama: Hasil laboratorium
+    klasifikasi: spesifik
+    label_token: LAB
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [hasil_lab]
+    header: [hasil lab, hasil laboratorium, lab result, hasil tes, gula darah, kolesterol, hba1c, hemoglobin]
+
+  # ── Biometrik (spesifik) ───────────────────────────────────────────────────
+  - id: sidik_jari
+    nomor: 31
+    kelompok: Biometrik
+    nama: Sidik jari
+    klasifikasi: spesifik
+    label_token: BIOMETRIK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [template_biometrik]
+    header: [sidik jari, fingerprint, finger template, template sidik jari]
+
+  - id: pengenalan_wajah
+    nomor: 32
+    kelompok: Biometrik
+    nama: Pengenalan wajah
+    klasifikasi: spesifik
+    label_token: BIOMETRIK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [face template, template wajah, face embedding, facial recognition, face id]
+
+  - id: retina_iris
+    nomor: 33
+    kelompok: Biometrik
+    nama: Retina/iris
+    klasifikasi: spesifik
+    label_token: BIOMETRIK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [iris, retina, iris scan, template iris]
+
+  - id: suara
+    nomor: 34
+    kelompok: Biometrik
+    nama: Suara (biometrik)
+    klasifikasi: spesifik
+    label_token: BIOMETRIK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [voice print, voiceprint, template suara, voice biometric]
+
+  # ── Genetika (spesifik) ────────────────────────────────────────────────────
+  - id: dna
+    nomor: 35
+    kelompok: Genetika
+    nama: DNA
+    klasifikasi: spesifik
+    label_token: GENETIK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [sekuens_dna]
+    header: [dna, profil dna, dna profile]
+
+  - id: informasi_genetik
+    nomor: 36
+    kelompok: Genetika
+    nama: Informasi genetik
+    klasifikasi: spesifik
+    label_token: GENETIK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [genetik, informasi genetik, genotype, genotipe, sekuens genetik, genetic]
+
+  # ── Hukum (spesifik) ───────────────────────────────────────────────────────
+  - id: catatan_kejahatan
+    nomor: 37
+    kelompok: Hukum
+    nama: Catatan kejahatan
+    klasifikasi: spesifik
+    label_token: HUKUM
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [istilah_hukum]
+    header: [catatan kriminal, catatan kejahatan, criminal record, skck, catatan kepolisian]
+
+  - id: riwayat_pemidanaan
+    nomor: 38
+    kelompok: Hukum
+    nama: Riwayat pemidanaan
+    klasifikasi: spesifik
+    label_token: HUKUM
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [nomor_perkara]
+    header: [riwayat pidana, putusan, nomor perkara, no perkara, vonis, conviction]
+
+  # ── Anak (spesifik) ────────────────────────────────────────────────────────
+  - id: identitas_anak
+    nomor: 39
+    kelompok: Anak
+    nama: Identitas anak
+    klasifikasi: spesifik
+    label_token: ANAK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [usia_anak]
+    header: [nama anak, nik anak, tanggal lahir anak, data anak, anak ke]
+    catatan: Tanggal lahir yang menunjukkan usia di bawah 18 tahun otomatis dinaikkan ke kategori ini.
+
+  - id: profil_anak
+    nomor: 40
+    kelompok: Anak
+    nama: Profil anak
+    klasifikasi: spesifik
+    label_token: ANAK
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [sekolah anak, kelas anak, profil anak, aktivitas anak]
+
+  # ── Keuangan (spesifik) ────────────────────────────────────────────────────
+  - id: nomor_rekening
+    nomor: 41
+    kelompok: Keuangan
+    nama: Nomor rekening & kartu
+    klasifikasi: spesifik
+    label_token: REKENING
+    teknik: masking
+    dapat_dipulihkan: false
+    detektor: [rekening, kartu_pembayaran]
+    header: [no rekening, nomor rekening, rekening, no rek, norek, account number, account no, nomor akun bank,
+             no kartu, nomor kartu, card number, virtual account, va]
+
+  - id: saldo_rekening
+    nomor: 42
+    kelompok: Keuangan
+    nama: Saldo rekening
+    klasifikasi: spesifik
+    label_token: SALDO
+    teknik: generalisasi
+    dapat_dipulihkan: false
+    detektor: [saldo]
+    header: [saldo, saldo akhir, saldo rata-rata, balance, account balance, saldo tabungan, outstanding, baki debet]
+
+  - id: riwayat_transaksi
+    nomor: 43
+    kelompok: Keuangan
+    nama: Riwayat transaksi
+    klasifikasi: spesifik
+    label_token: TRANSAKSI
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [riwayat transaksi, transaksi, mutasi, mutasi rekening, transaction, transaction history, nominal transaksi,
+             debit, kredit, keterangan transaksi]
+
+  - id: informasi_kredit
+    nomor: 44
+    kelompok: Keuangan
+    nama: Informasi kredit
+    klasifikasi: spesifik
+    label_token: KREDIT
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: [informasi_kredit]
+    header: [kolektibilitas, kol, skor kredit, credit score, slik, bi checking, riwayat kredit, credit history,
+             tunggakan, dpd, plafon, plafond, limit kredit]
+
+  - id: informasi_finansial_lainnya
+    nomor: 45
+    kelompok: Keuangan
+    nama: Informasi finansial lainnya
+    klasifikasi: spesifik
+    label_token: FINANSIAL
+    teknik: generalisasi
+    dapat_dipulihkan: false
+    detektor: [nominal_pribadi]
+    header: [gaji, penghasilan, pendapatan, income, salary, aset, harta, kewajiban, utang, hutang, cicilan,
+             angsuran, take home pay, thp, penghasilan per bulan]
+
+  # ── Data turunan ───────────────────────────────────────────────────────────
+  - id: data_kombinasi
+    nomor: 46
+    kelompok: Data turunan
+    nama: Data hasil kombinasi
+    klasifikasi: umum
+    label_token: KOMBINASI
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: []
+    catatan: Dinilai lewat analisis kombinasi kolom (quasi-identifier / k-anonymity) — direncanakan untuk v2.
+
+  - id: data_profiling
+    nomor: 47
+    kelompok: Data turunan
+    nama: Data hasil profiling
+    klasifikasi: umum
+    label_token: PROFILING
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [skor profiling, segmen nasabah, customer segment, propensity score, skor risiko individu, persona]
+
+  - id: data_pseudonim
+    nomor: 48
+    kelompok: Data turunan
+    nama: Data pseudonim
+    klasifikasi: umum
+    label_token: PSEUDONIM
+    teknik: redaksi
+    dapat_dipulihkan: false
+    detektor: []
+    header: [pseudonim, pseudonym, hashed id, id hash, token pelanggan]
+    catatan: >-
+      Hasil pseudonimisasi tetap Data Pribadi selama pengaitan kembali masih dimungkinkan (mis. vault
+      sadasanonim masih ada). Laporan audit menandai status ini.

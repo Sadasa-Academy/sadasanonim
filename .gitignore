@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Jangan pernah meng-commit data uji nyata, hasil anonimisasi, atau vault
+*.snvault
+*.snvault.tmp
+hasil/
+output/
+data_nyata/

@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sadasanonim"
+version = "0.1.0"
+description = "Anonimisasi dokumen (DOCX, XLSX, CSV, TXT, JSON) berbasis UU PDP dan ISO/IEC 27001 — offline, format tetap terjaga."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+authors = [{ name = "Kontributor sadasanonim" }]
+keywords = ["anonimisasi", "uu-pdp", "iso27001", "privasi", "pseudonimisasi", "pii"]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Natural Language :: Indonesian",
+  "Topic :: Security",
+]
+dependencies = [
+  "lxml>=5.0",
+  "PyYAML>=6.0",
+  "cryptography>=42.0",
+  "argon2-cffi>=23.1",
+  "charset-normalizer>=3.3",
+  "Pillow>=10.0",
+]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.6"]
+ner = ["onnxruntime>=1.17", "tokenizers>=0.15"]
+dev = ["pytest>=8.0", "python-docx>=1.1", "openpyxl>=3.1", "ruff>=0.5"]
+
+[project.scripts]
+sadasanonim = "sadasanonim.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["sadasanonim*"]
+
+[tool.setuptools.package-data]
+sadasanonim = ["profiles/*.yaml", "dictionaries/*.txt", "dictionaries/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I"]
+ignore = ["E501"]

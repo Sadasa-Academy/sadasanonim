@@ -1,0 +1,21 @@
+# Preset: dokumen akan dikirim ke vendor/pihak ketiga.
+# Pakai: sadasanonim anonimkan berkas.xlsx -o hasil/ --preset examples/preset_kirim_ke_vendor.yaml
+profil: [uu_pdp, iso27001]
+ambang: 0.6
+nonaktif:
+  - jabatan            # jabatan dibiarkan agar konteks organisasi tetap terbaca
+teknik:
+  nama_lengkap: pseudonim
+  alamat_rumah: generalisasi
+  nomor_telepon: redaksi
+dapat_dipulihkan:
+  nama_lengkap: true
+whitelist:
+  - "[NAMA PERUSAHAAN ANDA]"
+  - Otoritas Jasa Keuangan
+kata_kunci:
+  - Proyek Garuda
+bersihkan_metadata: true
+hapus_gambar: true
+terima_tracked_changes: true
+akhiran: _anon

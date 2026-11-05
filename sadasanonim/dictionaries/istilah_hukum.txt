@@ -1,0 +1,19 @@
+# Istilah yang menandakan catatan kejahatan / riwayat pemidanaan individu (UU PDP Pasal 4 ayat 2).
+# Disusun manual oleh kontributor sadasanonim (Apache-2.0).
+terpidana
+narapidana
+mantan narapidana
+residivis
+tersangka
+terdakwa
+divonis
+dipidana
+dihukum penjara
+pidana penjara
+menjalani hukuman
+bebas bersyarat
+pembebasan bersyarat
+catatan kriminal
+pernah ditahan
+ditahan polisi
+lembaga pemasyarakatan

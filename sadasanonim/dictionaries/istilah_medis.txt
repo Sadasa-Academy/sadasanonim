@@ -1,0 +1,73 @@
+# Istilah kesehatan yang menandakan informasi kesehatan individu (UU PDP Pasal 4 ayat 2).
+# Satu frasa per baris, huruf kecil. Frasa lebih panjang dicocokkan lebih dulu.
+# Disusun manual oleh kontributor sadasanonim (Apache-2.0).
+alzheimer
+anemia
+asma
+autisme
+bipolar
+cacat
+covid-19
+cuci darah
+demam berdarah
+depresi
+diabetes
+diabetes melitus
+dialisis
+disabilitas
+epilepsi
+gagal ginjal
+gangguan jiwa
+gangguan kecemasan
+gangguan mental
+hamil
+hemodialisis
+hepatitis
+hepatitis b
+hepatitis c
+hipertensi
+hiv
+aids
+infark miokard
+jantung koroner
+kanker
+kanker payudara
+kanker serviks
+kehamilan
+kemoterapi
+keguguran
+kista
+kolesterol tinggi
+kusta
+leukemia
+lupus
+malaria
+operasi
+pascaoperasi
+perawatan pascaoperasi
+penyakit jantung
+penyakit ginjal
+pneumonia
+radioterapi
+rawat inap
+rawat jalan
+rehabilitasi
+skizofrenia
+stroke
+stunting
+tbc
+tuberkulosis
+tumor
+gangguan pendengaran
+tunanetra
+tunarungu
+tunadaksa
+tunagrahita
+odgj
+osteoporosis
+parkinson
+paru-paru basah
+pasca stroke
+obat antidepresan
+antiretroviral
+insulin
