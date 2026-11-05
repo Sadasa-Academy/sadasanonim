@@ -75,3 +75,38 @@ def test_semua_layar_terbuka(win):
     for key in ("berkas", "profil", "tinjau", "simpan", "laporan", "pulihkan", "ner", "jaringan"):
         win.go(key)
         assert win.stack.currentWidget() is win.pages[key]
+
+
+def test_gui_berkas_tanpa_izin_ditandai(win, tmp_path, monkeypatch):
+    from sadasanonim import access
+    from sadasanonim.gui.screens import berkas
+    src = tmp_path / "data.csv"
+    src.write_text("Nama,Kota\nBudi,Bandung\n", encoding="utf-8")
+    monkeypatch.setattr(access, "can_read", lambda p: False)
+    monkeypatch.setattr(berkas.QMessageBox, "warning", lambda *a, **k: None)
+    page = win.pages["berkas"]
+    win.state.add_files([src])
+    assert not page.next_btn.isEnabled(), "berkas yang ditolak sistem tidak dihitung siap"
+    from sadasanonim.gui.widgets import Badge
+    assert page.table.cellWidget(0, 3).findChildren(Badge)[0].text() == "Tidak ada izin"
+
+
+def test_gui_folder_output_ditolak(win, tmp_path, monkeypatch):
+    from sadasanonim import access
+    from sadasanonim.gui.screens import simpan as sp
+    shown = []
+    monkeypatch.setattr(access, "can_write_dir", lambda p: False)
+    monkeypatch.setattr(sp.QMessageBox, "warning", lambda *a, **k: shown.append(a[2]))
+    page = win.pages["simpan"]
+    win.state.output_dir = None
+    page._set_out(tmp_path)
+    assert win.state.output_dir is None and shown and "Finder" in shown[0]
+
+
+def test_dialog_terbaca_di_mode_gelap(win):
+    from PySide6.QtGui import QPalette
+
+    from sadasanonim.gui import theme
+    pal = theme.palette()
+    assert pal.color(QPalette.Window).lightness() > 200 and pal.color(QPalette.WindowText).lightness() < 80
+    assert "QMessageBox QLabel" in theme.qss()

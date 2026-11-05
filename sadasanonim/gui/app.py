@@ -205,7 +205,14 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName("SADASA Academy")
     theme.load_fonts()
     app.setStyle("Fusion")
+    try:  # Qt ≥ 6.8: paksa skema terang agar dialog sistem tidak ikut mode gelap
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    except AttributeError:
+        pass
+    app.setPalette(theme.palette())
     app.setStyleSheet(theme.qss())
+    from ..engine import cleanup_stale_tmp
+    cleanup_stale_tmp()
     win = MainWindow()
     win.show()
     return app.exec()

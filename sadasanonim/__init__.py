@@ -4,4 +4,4 @@ Semua pemrosesan berjalan lokal. Paket ini tidak membuat koneksi jaringan apa pu
 `sadasanonim.network` untuk kill switch yang menegakkan hal itu di dalam proses.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"

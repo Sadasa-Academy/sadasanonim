@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sadasanonim"
-version = "0.2.0"
+version = "0.2.1"
 description = "Anonimisasi dokumen (DOCX, XLSX, CSV, TXT, JSON) berbasis UU PDP dan ISO/IEC 27001 — offline, format tetap terjaga."
 readme = "README.md"
 license = { text = "Apache-2.0" }

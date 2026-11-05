@@ -83,7 +83,7 @@ Verifikasi keaslian berkas (disarankan untuk lingkungan bank):
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 python -m pip install sigstore
 python -m sigstore verify github --cert-identity-regexp "https://github.com/Sadasa-Academy/sadasanonim/.*" \
-    --bundle sadasanonim-0.2.0-macos-arm64.dmg.sigstore.json sadasanonim-0.2.0-macos-arm64.dmg
+    --bundle sadasanonim-0.2.1-macos-arm64.dmg.sigstore.json sadasanonim-0.2.1-macos-arm64.dmg
 ```
 
 ### Dari source (macOS, Windows, Linux)
@@ -98,6 +98,21 @@ sadasanonim --help           # CLI
 ```
 
 Python ≥ 3.10. Membangun `.dmg` sendiri di Mac: `bash packaging/macos/build_dmg.sh`.
+
+### Izin berkas di macOS (App Sandbox)
+
+Versi `.app` berjalan di App Sandbox tanpa izin jaringan. Konsekuensinya, aplikasi **hanya** boleh membaca dan
+menulis lokasi yang Anda serahkan lewat **jendela pemilih Finder standar** atau **seret-lepas dari Finder**.
+
+- Berkas input: klik **Pilih berkas** atau seret dari Finder.
+- Folder output: klik **Ganti…** atau seret folder dari Finder ke kolom folder output.
+- Aplikasi memeriksa izin baca/tulis **sebelum** memproses; berkas tanpa izin ditandai "Tidak ada izin".
+
+Bila muncul "Operation not permitted" atau "Sistem operasi tidak mengizinkan…", biasanya jendela pemilih yang
+muncul bukan jendela Finder standar (tanpa sidebar Favorites) — hal ini bisa terjadi setelah aplikasi dipaksa
+keluar. Seret berkas/folder dari Finder sebagai gantinya, atau tutup aplikasi, hentikan proses
+`openAndSavePanelService` di Activity Monitor (atau restart Mac), lalu buka lagi. Menjalankan dari source
+(`sadasanonim-gui`) tidak terkena pembatasan sandbox.
 
 ## Aplikasi desktop
 

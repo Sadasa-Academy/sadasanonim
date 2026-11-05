@@ -17,12 +17,36 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ... import report
+from ... import access, report
 from ...vault import MIN_PASSWORD, VaultError, check_password, password_strength
 from ..app import Page
 from ..theme import C
 from ..widgets import Switch, button, card, clear_layout, heading, label, note
 from .profil import TECH_LABEL
+
+
+class FolderDrop(QLineEdit):
+    """Kolom folder yang juga menerima folder diseret dari Finder (jalur izin kedua di App Sandbox)."""
+
+    def __init__(self, on_folder):
+        super().__init__()
+        self.on_folder = on_folder
+        self.setReadOnly(True)
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, e):
+        urls = e.mimeData().urls() if e.mimeData().hasUrls() else []
+        if len(urls) == 1 and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).is_dir():
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dragMoveEvent(self, e):
+        self.dragEnterEvent(e)
+
+    def dropEvent(self, e):
+        self.on_folder(Path(e.mimeData().urls()[0].toLocalFile()))
+        e.acceptProposedAction()
 
 
 class SimpanPage(Page):
@@ -40,8 +64,8 @@ class SimpanPage(Page):
         ov.addWidget(label("Berkas output", "H2"))
         ov.addWidget(label("Folder output"))
         row = QHBoxLayout()
-        self.out_path = QLineEdit()
-        self.out_path.setReadOnly(True)
+        self.out_path = FolderDrop(self._set_out)
+        self.out_path.setToolTip("Klik Ganti… atau seret folder dari Finder ke sini")
         row.addWidget(self.out_path, 1)
         pick = button("Ganti…")
         pick.clicked.connect(self._pick_out)
@@ -228,10 +252,21 @@ class SimpanPage(Page):
     def _pick_out(self):
         d = QFileDialog.getExistingDirectory(self, "Folder output", str(self.state.output_dir or ""))
         if d:
-            self.state.output_dir = Path(d)
-            self.state._picked_out = True
-            self.out_path.setText(d)
-            self._separation()
+            self._set_out(Path(d))
+
+    def _set_out(self, d: Path) -> None:
+        if not access.can_write_dir(d):
+            QMessageBox.warning(
+                self, "sadasanonim",
+                f"Sistem tidak mengizinkan sadasanonim menulis ke folder “{d.name}”.\n\n"
+                "Ini terjadi bila jendela pemilih yang muncul bukan jendela Finder standar macOS. "
+                "Coba seret folder tujuan dari Finder ke kolom folder output, atau pilih folder lain. "
+                "Bila jendela pemilih tetap tidak bergaya Finder, tutup aplikasi lalu restart Mac.")
+            return
+        self.state.output_dir = d
+        self.state._picked_out = True
+        self.out_path.setText(str(d))
+        self._separation()
 
     def _pick_vault(self):
         f, _ = QFileDialog.getSaveFileName(self, "Lokasi vault", str(self.state.vault_path or "sesi.snvault"),
@@ -239,6 +274,9 @@ class SimpanPage(Page):
         if f:
             if not f.endswith(".snvault"):
                 f += ".snvault"
+            if not access.can_write_file(Path(f)):
+                QMessageBox.warning(self, "sadasanonim", access.permission_message(f, writing=True))
+                return
             self.state.vault_path = Path(f)
             self.state._picked_vault = True
             self.vault_path.setText(f)
@@ -295,8 +333,21 @@ class SimpanPage(Page):
                         != QMessageBox.Yes:
                     return
         out_dir, vault = st.output_dir, (st.vault_path if pw else None)
+        # cek izin sebelum memulai — pemrosesan berkas besar bisa makan beberapa menit
+        if not access.can_write_dir(out_dir):
+            QMessageBox.warning(self, "sadasanonim", access.permission_message(out_dir, writing=True)
+                                + " Untuk folder output, Anda juga bisa menyeret folder dari Finder ke kolomnya.")
+            return
+        if vault and not access.can_write_file(vault):
+            QMessageBox.warning(self, "sadasanonim", access.permission_message(vault, writing=True))
+            return
         # opsi pembersihan berubah setelah pindai → pindai ulang dengan rencana & keputusan yang sama
         needs_rescan = getattr(self, "_rescan_needed", False) or sess.applied
+        if needs_rescan:
+            unreadable = [r.source for r in sess.results if r.doc and not access.can_read(r.source)]
+            if unreadable:
+                QMessageBox.warning(self, "sadasanonim", access.permission_message(unreadable[0]))
+                return
 
         def job(progress):
             nonlocal sess

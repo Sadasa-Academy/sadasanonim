@@ -16,6 +16,12 @@ jobs:
         # macos-latest = Apple Silicon (arm64), macos-15-intel = Intel (x86_64)
         os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
         python: ["3.10", "3.12", "3.13"]
+        # runner macOS arm64 GitHub sering antre penuh → cukup satu versi Python di sana
+        exclude:
+          - os: macos-latest
+            python: "3.10"
+          - os: macos-latest
+            python: "3.13"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

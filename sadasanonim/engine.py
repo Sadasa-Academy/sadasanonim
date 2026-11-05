@@ -12,6 +12,7 @@ GUI cukup mengubah rencana (`FileResult.plan`) atau `Session.overrides`, lalu me
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import shutil
 import tempfile
@@ -21,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
-from . import __version__
+from . import __version__, access
 from .adapters import LEGACY as LEGACY_EXT
 from .adapters import AdapterOptions, Document, adapter_for, apply_replacements, convert_legacy
 from .detectors import DetectionPipeline
@@ -33,6 +34,7 @@ from .vault import Vault
 
 Progress = Callable[[str, float], None]
 STEP = 20000
+TMP_PREFIX = "sadasanonim-"
 
 
 class Cancelled(Exception):
@@ -84,7 +86,7 @@ class Session:
         self.results: list[FileResult] = []
         self.progress = progress or (lambda msg, frac: None)
         self.started = datetime.now(timezone.utc)
-        self._tmp = Path(tempfile.mkdtemp(prefix="sadasanonim-"))
+        self._tmp_dir: Optional[Path] = None
         self.vault_path: Optional[Path] = None
         self.base_plan = plan
         if plan:
@@ -108,6 +110,24 @@ class Session:
             raise Cancelled()
 
     # ── 1. pindai ───────────────────────────────────────────────────────────
+    @property
+    def _tmp(self) -> Path:
+        """Folder kerja sementara; dibuat hanya bila perlu (konversi .doc/.xls) dan dihapus oleh `close()`."""
+        if self._tmp_dir is None:
+            self._tmp_dir = Path(tempfile.mkdtemp(prefix=TMP_PREFIX))
+        return self._tmp_dir
+
+    def close(self) -> None:
+        if self._tmp_dir is not None:
+            shutil.rmtree(self._tmp_dir, ignore_errors=True)
+            self._tmp_dir = None
+
+    def __del__(self):  # pragma: no cover - jaring pengaman
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001
+            pass
+
     def scan(self, paths: list[Path]) -> list[FileResult]:
         files = expand_paths(paths)
         for i, p in enumerate(files):
@@ -303,6 +323,11 @@ class Session:
               verify: bool = True) -> list[FileResult]:
         if self.applied:
             raise RuntimeError("Sesi ini sudah diproses. Pindai ulang untuk memproses lagi.")
+        # cek izin SEBELUM memproses: jangan sampai berkas besar selesai diproses lalu gagal disimpan
+        if not access.can_write_dir(Path(out_dir)):
+            raise PermissionError(errno.EPERM, access.permission_message(out_dir, writing=True))
+        if vault_path and not access.can_write_file(Path(vault_path)):
+            raise PermissionError(errno.EPERM, access.permission_message(vault_path, writing=True))
         self.applied = True  # dokumen di memori berubah sejak titik ini
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -333,7 +358,7 @@ class Session:
             v.save(Path(vault_path), vault_password)
             self.vault_path = Path(vault_path)
         self.progress("Selesai", 1.0)
-        shutil.rmtree(self._tmp, ignore_errors=True)
+        self.close()
         return self.results
 
     def _apply_one(self, res: FileResult, out_dir: Path, i: int, n: int) -> None:
@@ -578,13 +603,32 @@ def _inside_generated(text: str, f: Finding, produced: set[str]) -> bool:
     return False
 
 
+def cleanup_stale_tmp(max_age_hours: float = 12.0) -> int:
+    """Hapus folder kerja sementara sisa sesi lama (mis. setelah aplikasi dipaksa keluar)."""
+    import time
+    n = 0
+    cutoff = time.time() - max_age_hours * 3600
+    for d in Path(tempfile.gettempdir()).glob(TMP_PREFIX + "*"):
+        try:
+            if d.is_dir() and d.stat().st_mtime < cutoff:
+                shutil.rmtree(d, ignore_errors=True)
+                n += 1
+        except OSError:
+            continue
+    return n
+
+
 def _safe_error(exc: Exception) -> str:
     """Pesan galat tanpa isi dokumen (pesan parser bisa mengutip teks)."""
     name = exc.__class__.__name__
+    if access.is_permission_error(exc):
+        if isinstance(exc, PermissionError) and exc.strerror and exc.strerror.startswith("Sistem operasi"):
+            return exc.strerror
+        return access.permission_message(getattr(exc, "filename", None))
     msg = str(exc)
     if isinstance(exc, (ValueError, OSError)) and len(msg) < 200 and "\n" not in msg:
         return msg
     return f"Berkas tidak dapat diproses ({name})."
 
 
-__all__ = ["Session", "FileResult", "Cancelled", "restore", "RestoreResult", "iter_findings", "Segment"]
+__all__ = ["cleanup_stale_tmp", "Session", "FileResult", "Cancelled", "restore", "RestoreResult", "iter_findings", "Segment"]

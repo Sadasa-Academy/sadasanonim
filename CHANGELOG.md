@@ -1,5 +1,19 @@
 # Catatan perubahan
 
+## v0.2.1
+
+**Perbaikan izin berkas di macOS (App Sandbox)**
+- Izin tulis folder output dan lokasi vault diperiksa **sebelum** memproses, sehingga berkas besar tidak lagi
+  selesai diproses lalu gagal disimpan dengan "Operation not permitted".
+- Berkas yang isinya tidak dapat dibaca ditandai "Tidak ada izin" di antrean, dengan peringatan dan solusi.
+- Folder output dapat diseret dari Finder (jalur izin alternatif bila jendela pemilih bermasalah).
+- Galat izin ditampilkan sebagai pesan berbahasa Indonesia yang menjelaskan langkah perbaikan.
+
+**Lainnya**
+- Dialog peringatan terbaca di mode gelap macOS (palet terang tetap; sebelumnya teks abu-abu di latar gelap).
+- Folder kerja sementara hanya dibuat bila perlu dan dibersihkan, termasuk sisa sesi yang dipaksa keluar.
+- CI: uji macOS arm64 cukup di Python 3.12 (antrean runner arm64 GitHub sering penuh).
+
 ## v0.2.0
 
 **Aplikasi desktop (PySide6)** — alur Berkas → Profil → Tinjau → Simpan & vault → Laporan, plus Pulihkan,

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QColor, QFontDatabase, QPalette
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 
@@ -46,11 +46,32 @@ def load_fonts() -> tuple[str, str]:
     return SANS, MONO
 
 
+def palette() -> QPalette:
+    """Palet terang tetap. Tanpa ini, mode gelap macOS membuat dialog sistem (QMessageBox) berlatar gelap
+    sementara teks memakai warna tema terang — hasilnya teks abu-abu di atas abu-abu yang sulit dibaca."""
+    c = C
+    pal = QPalette()
+    roles = {
+        QPalette.Window: c["paper"], QPalette.WindowText: c["strong"], QPalette.Base: c["white"],
+        QPalette.AlternateBase: c["n50"], QPalette.Text: c["strong"], QPalette.Button: c["white"],
+        QPalette.ButtonText: c["strong"], QPalette.ToolTipBase: c["strong"], QPalette.ToolTipText: c["white"],
+        QPalette.PlaceholderText: c["n400"], QPalette.Highlight: c["red"], QPalette.HighlightedText: c["white"],
+        QPalette.BrightText: c["white"], QPalette.Link: c["red700"],
+    }
+    for role, col in roles.items():
+        pal.setColor(role, QColor(col))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        pal.setColor(QPalette.Disabled, role, QColor(c["n400"]))
+    return pal
+
+
 def qss() -> str:
     c = C
     return f"""
 * {{ font-family: "{SANS}"; color: {c['body']}; }}
 QMainWindow, QWidget#Page, QStackedWidget {{ background: {c['paper']}; }}
+QDialog, QMessageBox {{ background: {c['paper']}; }}
+QMessageBox QLabel {{ color: {c['strong']}; font-size: 13px; background: transparent; }}
 QToolTip {{ background: {c['strong']}; color: {c['white']}; border: 0; padding: 6px 8px; }}
 
 /* ── sidebar tinta ── */

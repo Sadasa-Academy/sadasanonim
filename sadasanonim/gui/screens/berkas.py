@@ -12,12 +12,14 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMessageBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from ... import access
 from ...adapters import LEGACY, find_soffice, supported_extensions
 from ..app import Page
 from ..theme import C
@@ -134,12 +136,28 @@ class BerkasPage(Page):
     def _pick_files(self):
         exts = " ".join(f"*{e}" for e in supported_extensions())
         files, _ = QFileDialog.getOpenFileNames(self, "Pilih berkas", "", f"Dokumen didukung ({exts})")
-        self.state.add_files([Path(f) for f in files])
+        paths = [Path(f) for f in files]
+        self.state.add_files(paths)
+        self._warn_unreadable(paths)
 
     def _pick_folder(self):
         d = QFileDialog.getExistingDirectory(self, "Pilih folder")
         if d:
             self.state.add_files([Path(d)])
+            self._warn_unreadable([Path(d)])
+
+    def _warn_unreadable(self, paths: list[Path]) -> None:
+        """Dipilih lewat dialog tetapi isinya tetap ditolak → dialog yang muncul bukan dialog sistem macOS."""
+        bad = [p for p in paths if not access.can_read(p)]
+        if not bad:
+            return
+        QMessageBox.warning(
+            self, "sadasanonim",
+            f"{len(bad)} berkas/folder terpilih tidak dapat dibaca karena sistem menolak aksesnya "
+            f"(mis. “{bad[0].name}”).\n\n"
+            "Ini terjadi bila jendela pemilih berkas yang muncul bukan jendela Finder standar macOS. "
+            "Solusi cepat: seret berkas langsung dari Finder ke kotak di atas. "
+            "Bila jendela pemilih tetap tidak bergaya Finder, tutup aplikasi lalu restart Mac.")
 
     def refresh(self) -> None:
         files = self.state.files
@@ -160,7 +178,10 @@ class BerkasPage(Page):
             self.table.setItem(r, 0, name)
             self.table.setItem(r, 1, QTableWidgetItem(KIND.get(ext, ext)))
             self.table.setItem(r, 2, QTableWidgetItem(human_size(size)))
-            if ext in LEGACY and not soffice:
+            if not access.can_read(p):
+                badge = Badge("Tidak ada izin", "spes")
+                name.setToolTip(f"{p}\nSistem menolak akses baca. Seret berkas ini dari Finder untuk memberi izin.")
+            elif ext in LEGACY and not soffice:
                 badge = Badge("Perlu LibreOffice", "warn")
             else:
                 badge = Badge("Siap", "ok")

@@ -297,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
     if os.environ.get("SADASANONIM_ALLOW_NETWORK") != "1":
         network.enable()
     args = build_parser().parse_args(argv)
+    from .engine import cleanup_stale_tmp
+    cleanup_stale_tmp()
     try:
         return args.fn(args)
     except KeyboardInterrupt:
