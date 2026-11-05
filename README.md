@@ -6,7 +6,7 @@ sadasanonim memindai dokumen Word, Excel, CSV, teks, dan JSON untuk menemukan da
 informasi sensitif, lalu menggantinya tanpa merusak format: tebal-miring, tabel, rumus, sheet
 tersembunyi, grafik, dan struktur berkas tetap seperti aslinya.
 
-> Status: **v0.1 — mesin inti & CLI**. Aplikasi desktop (GUI) sedang dikembangkan. [English summary](README.en.md)
+> Status: **v0.2 — aplikasi desktop (macOS) + CLI**. [English summary](README.en.md)
 
 ---
 
@@ -68,14 +68,80 @@ nama penulis komentar/revisi, path templat. Gambar tertanam diganti placeholder 
 
 ## Instalasi
 
+### Aplikasi desktop (macOS)
+
+Unduh `sadasanonim-<versi>-macos-arm64.dmg` (Apple Silicon/M1–M4) atau `…-x86_64.dmg` (Intel) dari halaman
+[Releases](https://github.com/Sadasa-Academy/sadasanonim/releases), lalu seret ke folder Applications.
+
+Aplikasi tidak di-notarize Apple (proyek open source tanpa Apple Developer ID), jadi saat pertama dibuka:
+1. Buka sadasanonim → macOS menolak.
+2. **System Settings → Privacy & Security** → gulir ke bawah → **Open Anyway** pada sadasanonim.
+3. Konfirmasi sekali; selanjutnya aplikasi terbuka seperti biasa.
+
+Verifikasi keaslian berkas (disarankan untuk lingkungan bank):
 ```bash
-pipx install sadasanonim            # setelah rilis di PyPI
-# atau dari source:
-git clone <repo> && cd sadasanonim
-pip install -e ".[dev]"
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+python -m pip install sigstore
+python -m sigstore verify github --cert-identity-regexp "https://github.com/Sadasa-Academy/sadasanonim/.*" \
+    --bundle sadasanonim-0.2.0-macos-arm64.dmg.sigstore.json sadasanonim-0.2.0-macos-arm64.dmg
 ```
 
-Python ≥ 3.10. Berjalan di macOS (Apple Silicon & Intel), Windows, dan Linux.
+### Dari source (macOS, Windows, Linux)
+
+```bash
+git clone https://github.com/Sadasa-Academy/sadasanonim && cd sadasanonim
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e ".[gui,dev]"
+python -m pytest -q          # semua uji harus lulus
+sadasanonim-gui              # aplikasi desktop
+sadasanonim --help           # CLI
+```
+
+Python ≥ 3.10. Membangun `.dmg` sendiri di Mac: `bash packaging/macos/build_dmg.sh`.
+
+## Aplikasi desktop
+
+Alur 5 langkah — **Berkas → Profil & kategori → Tinjau → Simpan & vault → Laporan** — plus alat
+**Pulihkan**, **Model NER**, dan **Keamanan jaringan**.
+
+- **Tinjau · Tab Field** (default untuk CSV/Excel): satu baris per kolom dengan kategori, teknik, persen unik, dan
+  contoh tersamar. Centang/hapus centang kolom, ubah kategori atau teknik, klik kanan → *Tandai seluruh kolom
+  sebagai…*, tambah **field manual** atau **pola nilai**. Kolom yang tampak seperti pengenal unik tetapi tidak
+  dianonimkan diberi peringatan ⚠.
+- **Tinjau · Tab Temuan** (default untuk Word/teks): terima/tolak per temuan, pratinjau dengan sorotan, dan tandai
+  teks secara manual.
+- **Templat**: simpan pilihan field sebagai templat; berkas berikutnya dengan struktur kolom yang sama persis
+  memakai templat itu otomatis (diberi tahu di layar dan di laporan).
+- **Keamanan jaringan**: status App Sandbox, kill switch, firewall macOS, pendaftaran aplikasi ke firewall,
+  deteksi LuLu/Little Snitch, dan self-test.
+
+Di dalam `.app`, App Sandbox membatasi akses berkas hanya ke berkas/folder yang Anda pilih. Karena itu folder
+output dan lokasi vault selalu dipilih lewat dialog, dan konversi `.doc/.xls` lewat LibreOffice hanya tersedia
+saat menjalankan dari source.
+
+## Rencana per field (CLI & GUI)
+
+```bash
+sadasanonim pindai data.csv                                   # inventaris field
+sadasanonim pindai data.csv --tulis-rencana rencana.yaml      # tulis rencana yang bisa diedit
+sadasanonim anonimkan data.csv -o hasil/ --rencana rencana.yaml
+sadasanonim anonimkan data.csv -o hasil/ --kolom "Nomor SID=pengenal_investor" --abaikan-kolom "Kewarganegaraan"
+sadasanonim pindai data.csv --simpan-templat "KSEI – Daftar Pemegang Rekening"
+```
+
+```yaml
+field:
+  "Nama Investor":   {kategori: nama_lengkap, teknik: pseudonim}
+  "Nomor SID":       {kategori: pengenal_investor, teknik: pseudonim}
+  "Kewarganegaraan": biarkan
+  "re:^Catatan":     {kategori: pengenal_lain, teknik: redaksi}
+teks_bebas:
+  riwayat_penyakit: redaksi
+pola_nilai:
+  - {regex: "IDD\\w{10,}", kategori: pengenal_investor}
+```
+
+Prioritas keputusan: pilihan pengguna per temuan → aturan field di rencana → aturan teks bebas → deteksi otomatis.
 
 ## Pemakaian (CLI)
 
@@ -139,8 +205,8 @@ sadasanonim/
 ## Peta jalan
 
 - [x] v0.1 — Mesin inti, profil UU PDP & ISO 27001, DOCX/XLSX/CSV/TXT/JSON, vault, verifier, laporan, CLI
-- [ ] v0.2 — Aplikasi desktop (PySide6): tinjau temuan, panel keamanan jaringan, .dmg arm64 & x86_64
-- [ ] v0.2 — Modul NER opsional (ONNX, diunduh terpisah, diverifikasi SHA-256 + Sigstore)
+- [x] v0.2 — Aplikasi desktop (PySide6), inventaris field, field manual, rencana & templat, kategori SID, .dmg arm64 & x86_64
+- [ ] v0.2.x — Modul NER opsional (ONNX, diunduh terpisah, diverifikasi SHA-256 + Sigstore)
 - [ ] v0.3 — PDF & PPTX, Windows & Linux (Flatpak tanpa jaringan), analisis k-anonymity
 
 ## Kontribusi
@@ -150,4 +216,10 @@ issue atau pull request — gunakan data sintetis. Laporkan kerentanan secara pr
 
 ## Lisensi
 
-[Apache License 2.0](LICENSE).
+Kode: [Apache License 2.0](LICENSE).
+
+- Font **Montserrat** dan **IBM Plex Mono** dibundel di bawah SIL Open Font License 1.1
+  (`sadasanonim/gui/assets/fonts/OFL-*.txt`). Font brand berlisensi (Gotham Narrow) **tidak** dibundel;
+  aplikasi memakainya otomatis bila sudah terpasang di sistem.
+- Logo dan nama **SADASA Academy** adalah merek PT Sadasa Akademi Indonesia dan tidak termasuk dalam lisensi
+  Apache-2.0. Fork yang didistribusikan ulang sebaiknya mengganti logo tersebut.

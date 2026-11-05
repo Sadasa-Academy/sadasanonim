@@ -64,6 +64,7 @@ class Finding:
     field: Optional[str] = None
     # Asal keputusan: "otomatis" | "rencana" | "manual" | "pengguna"
     source: str = "otomatis"
+    location: str = ""
 
     def overlaps(self, other: "Finding") -> bool:
         return self.start < other.end and other.start < self.end
@@ -74,7 +75,7 @@ class Finding:
     def copy(self) -> "Finding":
         return Finding(self.start, self.end, self.text, self.category_id, self.confidence, self.detector,
                        self.signals, self.id, self.segment_id, self.decision, self.technique, self.reversible,
-                       self.field, self.source)
+                       self.field, self.source, self.location)
 
 
 class TextRun:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sadasanonim"
-version = "0.1.0"
+version = "0.2.0"
 description = "Anonimisasi dokumen (DOCX, XLSX, CSV, TXT, JSON) berbasis UU PDP dan ISO/IEC 27001 — offline, format tetap terjaga."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -37,11 +37,14 @@ dev = ["pytest>=8.0", "python-docx>=1.1", "openpyxl>=3.1", "ruff>=0.5"]
 [project.scripts]
 sadasanonim = "sadasanonim.cli:main"
 
+[project.gui-scripts]
+sadasanonim-gui = "sadasanonim.gui:main"
+
 [tool.setuptools.packages.find]
 include = ["sadasanonim*"]
 
 [tool.setuptools.package-data]
-sadasanonim = ["profiles/*.yaml", "dictionaries/*.txt", "dictionaries/*.md"]
+sadasanonim = ["profiles/*.yaml", "dictionaries/*.txt", "dictionaries/*.md", "gui/assets/*", "gui/assets/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

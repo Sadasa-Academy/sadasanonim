@@ -92,6 +92,7 @@ class Session:
         self.use_templates = use_templates
         self.overrides: dict[str, bool] = {}        # id temuan → keputusan pengguna
         self.cancelled = False
+        self.applied = False
 
     @property
     def options(self) -> AdapterOptions:
@@ -156,6 +157,7 @@ class Session:
                 for f in found:
                     f.segment_id = seg.id
                     f.field = seg.field
+                    f.location = seg.location
                 res.auto[seg.id] = found
         res.segments_total = n
 
@@ -188,7 +190,8 @@ class Session:
             for k, seg in enumerate(res.doc.iter_segments()):
                 if k % STEP == 0:
                     self._check()
-                out = self._effective(res, fi, seg.id, seg.field, seg.headers[0] if seg.headers else None, seg.text)
+                out = self._effective(res, fi, seg.id, seg.field, seg.headers[0] if seg.headers else None, seg.text,
+                                      seg.location)
                 if out:
                     eff[seg.id] = out
         else:
@@ -197,7 +200,7 @@ class Session:
                 fs = res.auto.get(sid) or res.manual.get(sid)
                 fname = fs[0].field
                 header = res.fields[fname].header if fname in res.fields else None
-                out = self._effective(res, fi, sid, fname, header, None)
+                out = self._effective(res, fi, sid, fname, header, None, fs[0].location)
                 if out:
                     eff[sid] = out
         res.effective = eff
@@ -218,7 +221,7 @@ class Session:
                 self.evaluate(r)
 
     def _effective(self, res: FileResult, fi: int, sid: str, fname: Optional[str], header: Optional[str],
-                   text: Optional[str]) -> list[Finding]:
+                   text: Optional[str], location: str = "") -> list[Finding]:
         plan = res.plan
         out = [f.copy() for f in res.auto.get(sid, ())]
         # pola nilai manual
@@ -262,6 +265,8 @@ class Session:
         out.sort(key=lambda f: f.start)
         for f in out:
             f.segment_id, f.field = sid, fname
+            if location:
+                f.location = location
             f.id = f"{fi}:{sid}:{f.start}:{f.end}:{f.category_id}"
             if f.id in self.overrides:
                 f.decision, f.source = self.overrides[f.id], "pengguna"
@@ -281,7 +286,8 @@ class Session:
             raise ValueError("Segmen tidak ditemukan.")
         text = seg.text
         f = Finding(start, end, text[start:end], category_id, 1.0, "manual", ("ditandai-pengguna",),
-                    decision=True, technique=technique, field=seg.field, source="manual", segment_id=segment_id)
+                    decision=True, technique=technique, field=seg.field, source="manual", segment_id=segment_id,
+                    location=seg.location)
         res.manual.setdefault(segment_id, []).append(f)
         self.evaluate(res)
         return f
@@ -295,6 +301,9 @@ class Session:
     # ── 3. anonimkan ────────────────────────────────────────────────────────
     def apply(self, out_dir: Path, vault_path: Path | None = None, vault_password: str | None = None,
               verify: bool = True) -> list[FileResult]:
+        if self.applied:
+            raise RuntimeError("Sesi ini sudah diproses. Pindai ulang untuk memproses lagi.")
+        self.applied = True  # dokumen di memori berubah sejak titik ini
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         todo = [r for r in self.results if r.doc and not r.error]
