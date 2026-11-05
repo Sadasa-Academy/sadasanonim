@@ -6,7 +6,6 @@ Encoding (termasuk BOM), akhir baris, dan pemisah kolom dipertahankan seperti as
 from __future__ import annotations
 
 import csv
-import io
 import json
 import re
 from pathlib import Path
@@ -87,6 +86,82 @@ def _list_run(container: list, index) -> TextRun:
 
 
 # ── CSV / TSV ────────────────────────────────────────────────────────────────
+class _Field:
+    """Satu sel CSV: teks mentah di berkas, nilai hasil parsing, dan apakah aslinya berkutip."""
+
+    __slots__ = ("raw", "value", "original", "quoted")
+
+    def __init__(self, raw: str, value: str, quoted: bool):
+        self.raw, self.value, self.original, self.quoted = raw, value, value, quoted
+
+
+def tokenize_csv(text: str, delim: str, quote: str = '"') -> tuple[list[list[_Field]], list[str]]:
+    """Parser CSV yang mencatat teks mentah tiap sel dan pemisah baris aslinya.
+
+    Sel yang tidak diubah ditulis kembali byte demi byte — termasuk gaya Excel ="0812…" dan
+    kutipan yang tidak standar.
+    """
+    rows: list[list[_Field]] = []
+    seps: list[str] = []
+    row: list[_Field] = []
+    i, n = 0, len(text)
+    if n == 0:
+        return rows, seps
+    while True:
+        if i < n and text[i] == quote:
+            j, buf = i + 1, []
+            while j < n:
+                ch = text[j]
+                if ch == quote:
+                    if j + 1 < n and text[j + 1] == quote:
+                        buf.append(quote)
+                        j += 2
+                        continue
+                    j += 1
+                    break
+                buf.append(ch)
+                j += 1
+            k = j
+            while k < n and text[k] not in (delim, "\r", "\n"):
+                buf.append(text[k])
+                k += 1
+            row.append(_Field(text[i:k], "".join(buf), True))
+        else:
+            k = i
+            while k < n and text[k] not in (delim, "\r", "\n"):
+                k += 1
+            row.append(_Field(text[i:k], text[i:k], False))
+        i = k
+        if i >= n:
+            rows.append(row)
+            seps.append("")
+            break
+        if text[i] == delim:
+            i += 1
+            if i >= n:
+                row.append(_Field("", "", False))
+                rows.append(row)
+                seps.append("")
+                break
+            continue
+        nl = "\r\n" if text.startswith("\r\n", i) else text[i]
+        rows.append(row)
+        seps.append(nl)
+        row = []
+        i += len(nl)
+        if i >= n:
+            break
+    return rows, seps
+
+
+def _sniff_delimiter(sample: str) -> str:
+    try:
+        return csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
+    except csv.Error:
+        first = sample.splitlines()[0] if sample else ""
+        return max(",;\t|", key=first.count) if first else ","
+
+
 class CsvAdapter(Adapter):
     extensions = (".csv", ".tsv")
     label = "CSV"
@@ -94,43 +169,50 @@ class CsvAdapter(Adapter):
     def open(self, path: Path) -> Document:
         text, enc, bom = read_text(path)
         doc = Document(path=Path(path), format="csv")
-        newline = _detect_newline(text)
-        sample = text[:64 * 1024]
-        if Path(path).suffix.lower() == ".tsv":
-            dialect = csv.excel_tab
-        else:
-            try:
-                dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
-            except csv.Error:
-                dialect = csv.excel
-        rows = list(csv.reader(io.StringIO(text, newline=""), dialect))
-        trailing_newline = text.endswith(("\n", "\r"))
+        delim = "\t" if Path(path).suffix.lower() == ".tsv" else _sniff_delimiter(text[:64 * 1024])
+        rows, seps = tokenize_csv(text, delim)
+        values = [[f.value for f in r] for r in rows[:21]]
         headers: list[str] = []
-        if rows and _looks_like_header(rows):
-            headers = rows[0]
+        if rows and _looks_like_header(values):
+            headers = [f.value for f in rows[0]]
         for r, row in enumerate(rows):
-            for c, cell in enumerate(row):
-                if not cell.strip():
+            for c, field in enumerate(row):
+                if not field.value.strip():
                     continue
                 h = headers[c] if headers and r > 0 and c < len(headers) else None
-                doc.add([_list_run(row, c)], f"Baris {r + 1}, kolom {c + 1}" + (f" ({h})" if h else ""), (h,) if h else (),
-                        kind="sel")
-        doc._csv = (rows, dialect, newline, enc, bom, trailing_newline)  # type: ignore[attr-defined]
-        if "," in getattr(dialect, "delimiter", ",") and len(rows) > 1 and len(set(map(len, rows))) > 2:
+                doc.add([_field_run(field)], f"Baris {r + 1}, kolom {c + 1}" + (f" ({h})" if h else ""),
+                        (h,) if h else (), kind="sel")
+        doc._csv = (rows, seps, delim, enc, bom)  # type: ignore[attr-defined]
+        widths = {len(r) for r in rows if any(f.value for f in r)}
+        if len(widths) > 2:
             doc.note("Jumlah kolom per baris tidak seragam; periksa hasil CSV.")
         return doc
 
     def save(self, doc: Document, out_path: Path) -> None:
-        rows, dialect, newline, enc, bom, trailing = doc._csv  # type: ignore[attr-defined]
-        buf = io.StringIO(newline="")
-        w = csv.writer(buf, delimiter=dialect.delimiter, quotechar=dialect.quotechar or '"',
-                       doublequote=getattr(dialect, "doublequote", True), escapechar=getattr(dialect, "escapechar", None),
-                       lineterminator=newline, quoting=csv.QUOTE_MINIMAL)
-        w.writerows(rows)
-        out = buf.getvalue()
-        if not trailing and out.endswith(newline):
-            out = out[: -len(newline)]
-        write_text(out_path, out, enc, bom)
+        rows, seps, delim, enc, bom = doc._csv  # type: ignore[attr-defined]
+        out = []
+        for row, sep in zip(rows, seps, strict=True):
+            out.append(delim.join(_serialize(f, delim) for f in row))
+            out.append(sep)
+        write_text(out_path, "".join(out), enc, bom)
+
+
+def _field_run(field: _Field) -> TextRun:
+    def get() -> str:
+        return field.value
+
+    def set_(value: str) -> None:
+        field.value = value
+    return TextRun(get, set_)
+
+
+def _serialize(f: _Field, delim: str, quote: str = '"') -> str:
+    if f.value == f.original:
+        return f.raw
+    v = f.value
+    if f.quoted or delim in v or "\n" in v or "\r" in v or v.startswith(quote):
+        return quote + v.replace(quote, quote * 2) + quote
+    return v
 
 
 def _looks_like_header(rows: list[list[str]]) -> bool:
@@ -141,10 +223,7 @@ def _looks_like_header(rows: list[list[str]]) -> bool:
     if numeric:
         return False
     if len(rows) > 1:
-        try:
-            return csv.Sniffer().has_header("\n".join(",".join(r) for r in rows[:20])) or all(len(c) <= 40 for c in first)
-        except csv.Error:
-            return all(len(c) <= 40 for c in first)
+        return all(len(c) <= 60 for c in first)
     return True
 
 

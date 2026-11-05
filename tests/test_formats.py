@@ -155,3 +155,19 @@ def test_docx_komentar_revisi_tautan(tmp_path):
     assert "w:del " not in raw and "<w:ins " not in raw, "tracked changes diterima"
     assert r.doc.tracked_changes_accepted >= 2
     Document(r.output)  # tetap bisa dibuka
+
+
+def test_csv_sel_tak_berubah_identik(tmp_path):
+    """Sel yang tidak dianonimkan ditulis ulang byte demi byte, termasuk gaya Excel ="0812…"."""
+    src = tmp_path / "efek.csv"
+    lines = ['No;Nama Investor;Kode Efek;No. Telp.;Keterangan',
+             '1;Budi Santoso;BBCA;="081234567890";"teks; dengan titik koma"',
+             '2;"Siti Aminah";TLKM;="081398765432";  spasi tetap  ']
+    src.write_bytes(("\r\n".join(lines) + "\r\n").encode("cp1252"))
+    sess = run([src], tmp_path)
+    out = sess.results[0].output.read_bytes().decode("cp1252").split("\r\n")
+    assert out[0] == lines[0]
+    a = out[1].split(";")
+    assert a[0] == "1" and a[2] == "BBCA" and a[3] == '="[TELEPON_001]"', out[1]
+    assert out[1].endswith(';"teks; dengan titik koma"')
+    assert out[2].startswith('2;"[NAMA_') and out[2].endswith(";  spasi tetap  "), "kutipan asli dipertahankan"

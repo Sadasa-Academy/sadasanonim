@@ -75,7 +75,11 @@ class Session:
                     src = convert_legacy(p, self._tmp)
                     res.converted_from = p.suffix.lower()
                 doc = adapter_for(src, self.options).open(src)
-                for seg in doc.segments:
+                total = len(doc.segments)
+                for k, seg in enumerate(doc.segments):
+                    if k and k % 20000 == 0:
+                        self.progress(f"Memindai {p.name} ({k:,}/{total:,} sel)".replace(",", "."),
+                                      (i + k / total) / max(len(files), 1))
                     seg.findings = self.pipeline.detect(seg.text, seg.headers)
                     for f in seg.findings:
                         f.segment_id = seg.id
@@ -128,7 +132,10 @@ class Session:
     def _apply_one(self, res: FileResult, out_dir: Path) -> None:
         doc = res.doc
         adapter = adapter_for(doc.path, self.options)
-        for seg in doc.segments:
+        total = len(doc.segments)
+        for k, seg in enumerate(doc.segments):
+            if k and k % 20000 == 0:
+                self.progress(f"Menganonimkan {res.source.name} ({k:,}/{total:,} sel)".replace(",", "."), k / total)
             if not seg.findings:
                 continue
             text = seg.text

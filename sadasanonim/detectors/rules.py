@@ -282,8 +282,10 @@ _SUFFIX = r"(?:,?\s?(?:S|M|D|A)\.[A-Za-z]{1,6}\.?(?:\s?[A-Z][a-z]{0,4}\.?)?|,\s?
 NAME_CORE = rf"{_PREFIX}*{_WORD}(?:[ \-]{_WORD}){{0,4}}{_SUFFIX}"
 RE_NAME_LABEL = re.compile(
     r"\b(?:Nama(?:\s(?:Lengkap|Nasabah|Debitur|Pemohon|Pegawai|Karyawan|Peserta|Pelanggan|Pasien|Ibu Kandung|Ayah|Ibu|"
-    r"Pasangan|Suami|Istri|Ahli Waris|Penjamin|Kontak))?|NAMA(?:\s[A-Z ]{3,20})?|Atas Nama|atas nama|a\.n\.?)"
-    r"\s*[:\-]?\s*(" + NAME_CORE + ")")
+    r"Pasangan|Suami|Istri|Ahli Waris|Penjamin|Kontak|Investor|Pemegang(?: Rekening)?))?|NAMA(?:\s[A-Z ]{3,20})?)"
+    # label "Nama …" wajib diikuti titik dua/tanda hubung, agar header kolom "Nama Investor" tidak terbaca sebagai nama
+    r"\s*[:\-–]\s*(" + NAME_CORE + ")"
+    r"|\b(?:Atas Nama|atas nama|a\.n\.?)\s*[:\-]?\s*(" + NAME_CORE + ")")
 RE_NAME_HONOR = re.compile(r"\b(?:Bapak|Bpk\.?|Ibu|Sdr\.?|Sdri\.?|Saudara|Saudari|Tn\.?|Ny\.?|Nn\.?|Mr\.?|Mrs\.?|Ms\.?)\s+("
                            + NAME_CORE + ")")
 RE_CAP_SEQ = re.compile(r"(?<![\w@.])([A-Z][a-z'’]{1,}(?:[ \-][A-Z][a-z'’]{1,}){0,3})(?![\w@])")
@@ -300,8 +302,9 @@ def detect_nama(ctx: Ctx) -> None:
     labelled: list[tuple[int, int]] = []
     for rx, conf, sig in ((RE_NAME_LABEL, 0.95, "label:nama"), (RE_NAME_HONOR, 0.86, "sapaan")):
         for m in rx.finditer(ctx.text):
-            s, e = m.span(1)
-            tokens = [t.strip(".,").lower() for t in re.split(r"[ \-]", m.group(1)) if t.strip(".,")]
+            g = 1 if m.group(1) else 2
+            s, e = m.span(g)
+            tokens = [t.strip(".,").lower() for t in re.split(r"[ \-]", m.group(g)) if t.strip(".,")]
             if tokens and tokens[0] in _NOT_NAME:
                 continue
             bonus = 0.03 if any(t in names for t in tokens) else 0.0

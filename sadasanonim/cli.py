@@ -51,10 +51,23 @@ def _password(confirm: bool) -> str:
     env = os.environ.get("SADASANONIM_VAULT_PASSWORD")
     if env:
         return env
-    pw = getpass.getpass("Password vault: ")
-    if confirm and getpass.getpass("Ulangi password: ") != pw:
-        raise SystemExit("Password tidak sama.")
-    return pw
+    if not confirm:
+        return getpass.getpass("Password vault: ")
+    from .vault import MIN_PASSWORD, VaultError, check_password
+    print(f"Password vault: minimal {MIN_PASSWORD} karakter, campuran huruf besar/kecil, angka, atau simbol "
+          "(atau ≥ 20 karakter). Password tidak disimpan — jika lupa, vault tidak bisa dibuka.", file=sys.stderr)
+    for _ in range(3):
+        pw = getpass.getpass("Password vault: ")
+        try:
+            check_password(pw)
+        except VaultError as exc:
+            print(f"  {exc}", file=sys.stderr)
+            continue
+        if getpass.getpass("Ulangi password: ") != pw:
+            print("  Password tidak sama.", file=sys.stderr)
+            continue
+        return pw
+    raise SystemExit("Dibatalkan: password vault tidak memenuhi syarat.")
 
 
 def cmd_pindai(args) -> int:

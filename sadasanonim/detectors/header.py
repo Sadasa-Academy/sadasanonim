@@ -35,7 +35,15 @@ class HeaderMatcher:
         """(category_id, confidence) untuk sebuah header, atau None."""
         if header in self._cache:
             return self._cache[header]
-        res = self._match(normalize(header))
+        h = normalize(header)
+        res = self._match(h)
+        if res is None:
+            # "Alamat 1", "No. Telp 2", "Email (utama)" → coba tanpa nomor urut / keterangan
+            stripped = re.sub(r"\s*(?:\d+|ke \d+|utama|lama|baru|alternatif|kedua|ketiga)$", "", h).strip()
+            if stripped and stripped != h:
+                res = self._match(stripped)
+        if res is None:
+            res = _person_name_header(h)
         self._cache[header] = res
         return res
 
@@ -62,6 +70,27 @@ class HeaderMatcher:
             if best:
                 return best[0], 0.85
         return None
+
+
+# "Nama <peran orang>" → hampir pasti nama individu, mis. "Nama Investor", "Nama Pemegang Rekening".
+PERSON_ROLES = {
+    "investor", "pemegang", "pemilik", "nasabah", "debitur", "kreditur", "penerima", "pengirim", "pemohon",
+    "pembeli", "penjual", "penjamin", "pasien", "siswa", "mahasiswa", "murid", "anggota", "pelapor", "saksi",
+    "tersangka", "terdakwa", "korban", "wali", "ahli", "suami", "istri", "anak", "ayah", "ibu", "pasangan",
+    "pegawai", "karyawan", "pekerja", "petugas", "penanggung", "kontak", "pelanggan", "konsumen", "peserta",
+    "tertanggung", "pemegang polis", "holder", "owner", "customer", "client", "beneficiary",
+    "account", "rekening", "lengkap", "depan", "belakang", "panggilan", "kecil", "alias", "pengguna",
+    "investor name", "first", "last", "given", "family",
+}
+
+
+def _person_name_header(h: str) -> tuple[str, float] | None:
+    words = h.split()
+    if len(words) >= 2 and words[0] in ("nama", "name") and any(w in PERSON_ROLES for w in words[1:]):
+        return "nama_lengkap", 0.93
+    if len(words) >= 2 and words[-1] == "name" and any(w in PERSON_ROLES for w in words[:-1]):
+        return "nama_lengkap", 0.93
+    return None
 
 
 def _contains_words(words: list[str], sub: list[str]) -> bool:

@@ -149,7 +149,7 @@ kategori:
     teknik: generalisasi
     dapat_dipulihkan: false
     detektor: [alamat]
-    header: [alamat, alamat rumah, alamat tinggal, alamat domisili, domisili, address, home address,
+    header: [alamat, alamat rumah, alamat tinggal, alamat domisili, address, home address,
              alamat ktp, alamat sesuai ktp, alamat korespondensi, alamat lengkap]
 
   - id: nomor_telepon

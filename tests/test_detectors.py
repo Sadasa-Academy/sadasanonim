@@ -111,3 +111,28 @@ def test_data_spesifik_terkunci():
     s.allow_reversible_specific = True
     assert s.is_reversible("riwayat_penyakit")
     assert s.unlocked_specific() == ["riwayat_penyakit"]
+
+
+def test_header_variasi_nyata():
+    m = HeaderMatcher(Settings().categories())
+    assert m.match("Nama Investor")[0] == "nama_lengkap"
+    assert m.match("Nama Pemegang Rekening")[0] == "nama_lengkap"
+    assert m.match("Alamat 1")[0] == "alamat_rumah"
+    assert m.match("No. Telp. 2")[0] == "nomor_telepon"
+    assert m.match("Nomor KTP")[0] == "nik"
+    assert m.match("Nama Efek") is None
+    assert m.match("Nama Bank") is None
+
+
+def test_sel_csv_gaya_excel(pipe):
+    f = pipe.detect('="081234567890"', headers=["No. Telp."])
+    assert f[0].text == "081234567890", "pembungkus =\"…\" dipertahankan"
+
+
+def test_pesan_password_lemah_jelas():
+    from sadasanonim.engine import _safe_error
+    from sadasanonim.vault import VaultError, check_password
+    try:
+        check_password("pendek")
+    except VaultError as exc:
+        assert "minimal 12" in _safe_error(exc)

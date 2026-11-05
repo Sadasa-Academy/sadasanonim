@@ -61,6 +61,9 @@ class DetectionPipeline:
             s += 1
         while e > s and text[e - 1].isspace():
             e -= 1
+        # Ekspor CSV gaya Excel: ="0812..." menjaga nol di depan — pertahankan pembungkusnya
+        if text[s:s + 2] == '="' and text[e - 1:e] == '"' and e - s > 3:
+            s, e = s + 2, e - 1
         return Finding(s, e, text[s:e], cid, conf, "header", ("header-kolom",))
 
     def auto_accept(self, f: Finding) -> bool:

@@ -37,7 +37,7 @@ MIN_PASSWORD = 12
 DEFAULT_KDF = {"alg": "argon2id", "time_cost": 3, "memory_cost": 65536, "parallelism": 4, "hash_len": 32}
 
 
-class VaultError(Exception):
+class VaultError(ValueError):
     pass
 
 
