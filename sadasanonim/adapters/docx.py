@@ -56,17 +56,15 @@ class DocxAdapter(Adapter):
         pkg = Package.open(path)
         doc = Document(path=Path(path), format="docx")
         doc._pkg = pkg  # type: ignore[attr-defined]
-        doc._nested = []  # type: ignore[attr-defined]
         self._load(pkg, doc, prefix="")
         if Path(path).suffix.lower() == ".docm" or pkg.has("word/vbaProject.bin"):
             doc.note("Dokumen berisi makro (VBA). Kode makro tidak dipindai — tinjau manual sebelum dibagikan.")
         return doc
 
-    def open_bytes(self, data: bytes, name: str, prefix: str) -> Document:
+    def open_bytes(self, data: bytes, name: str, prefix: str, id_prefix: str = "") -> Document:
         pkg = Package(data, name)
-        doc = Document(path=Path(name), format="docx")
+        doc = Document(path=Path(name), format="docx", id_prefix=id_prefix)
         doc._pkg = pkg  # type: ignore[attr-defined]
-        doc._nested = []  # type: ignore[attr-defined]
         self._load(pkg, doc, prefix=prefix)
         return doc
 
@@ -119,29 +117,31 @@ class DocxAdapter(Adapter):
                 (ts if el.tag == q("w", "t") else dels if el.tag == q("w", "delText") else instr).append(el)
             if not (ts or dels or instr):
                 continue
-            loc, headers = self._where(p, label, pnum, tables)
+            loc, headers, fname = self._where(p, label, pnum, tables)
             if ts:
-                doc.add([element_text_run(pkg, part, t) for t in ts], loc, headers)
+                doc.add([element_text_run(pkg, part, t) for t in ts], loc, headers, field_name=fname)
             if dels:
-                doc.add([element_text_run(pkg, part, t) for t in dels], loc + " · teks terhapus (revisi)", headers)
+                doc.add([element_text_run(pkg, part, t) for t in dels], loc + " · teks terhapus (revisi)", headers,
+                        field_name=fname)
             for el in instr:
                 doc.add([element_text_run(pkg, part, el)], loc + " · kode field", kind="field")
 
-    def _where(self, p, label: str, pnum: int, tables: dict) -> tuple[str, tuple[str, ...]]:
+    def _where(self, p, label: str, pnum: int, tables: dict) -> tuple[str, tuple[str, ...], str | None]:
         tc = _nearest(p, q("w", "tc"))
         if tc is None:
-            return f"{label} · paragraf {pnum}", ()
+            return f"{label} · paragraf {pnum}", (), None
         tbl = _nearest(tc, q("w", "tbl"))
         tr = tc.getparent()
         if tbl is None or tr is None or tbl not in tables:
-            return f"{label} · paragraf {pnum}", ()
+            return f"{label} · paragraf {pnum}", (), None
         tnum, headers = tables[tbl]
         rows = [r for r in tbl if r.tag == q("w", "tr")]
         rnum = rows.index(tr) + 1 if tr in rows else 0
         cells = [c for c in tr if c.tag == q("w", "tc")]
         cnum = cells.index(tc) if tc in cells else 0
         h = (headers[cnum],) if rnum > 1 and cnum < len(headers) and headers[cnum] else ()
-        return f"{label} · tabel {tnum}, baris {rnum}, kolom {cnum + 1}", h
+        fname = f"Tabel {tnum} › {headers[cnum]}" if h else None
+        return f"{label} · tabel {tnum}, baris {rnum}, kolom {cnum + 1}", h, fname
 
     def _hyperlinks(self, pkg: Package, part: str, doc: Document, prefix: str) -> None:
         for _rid, (typ, target, el) in pkg.rels(part).items():
@@ -166,16 +166,17 @@ class DocxAdapter(Adapter):
 
     def _embeddings(self, pkg: Package, doc: Document, prefix: str) -> None:
         from .xlsx import XlsxAdapter
-        for name in pkg.match(r"word/embeddings/.+\.(?:xlsx|xlsm|docx)"):
+        for i, name in enumerate(pkg.match(r"word/embeddings/.+\.(?:xlsx|xlsm|docx)")):
             ad = XlsxAdapter(self.options) if name.endswith((".xlsx", ".xlsm")) else DocxAdapter(self.options)
             try:
-                nested = ad.open_bytes(pkg.read(name), posixpath.basename(name), prefix=f"{prefix}Objek tertanam {posixpath.basename(name)} › ")
+                nested = ad.open_bytes(pkg.read(name), posixpath.basename(name),
+                                       prefix=f"{prefix}Objek tertanam {posixpath.basename(name)} › ",
+                                       id_prefix=f"{doc.id_prefix}e{i + 1}/")
             except Exception:
                 doc.note("Objek tertanam tidak dapat dibuka dan tidak dipindai — tinjau manual.")
                 continue
-            doc.segments.extend(nested.segments)
             doc.images_replaced += nested.images_replaced
-            doc._nested.append((name, ad, nested))  # type: ignore[attr-defined]
+            doc.nested.append((name, ad, nested))
 
     def _scrub_template_path(self, pkg: Package, doc: Document) -> None:
         if not pkg.has("word/settings.xml"):
@@ -189,7 +190,7 @@ class DocxAdapter(Adapter):
     # ── simpan ──────────────────────────────────────────────────────────────
     def to_bytes(self, doc: Document) -> bytes:
         pkg: Package = doc._pkg  # type: ignore[attr-defined]
-        for name, ad, nested in doc._nested:  # type: ignore[attr-defined]
+        for name, ad, nested in doc.nested:
             pkg.replace_bytes(name, ad.to_bytes(nested))
         return pkg.to_bytes()
 

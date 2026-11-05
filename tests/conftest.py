@@ -33,6 +33,7 @@ def _png(w=120, h=80) -> bytes:
 
 @pytest.fixture
 def docx_file(tmp_path) -> Path:
+    pytest.importorskip("docx", reason="python-docx diperlukan untuk uji Word: pip install -e \".[dev]\"")
     from docx import Document
     from docx.shared import RGBColor
 
@@ -70,6 +71,7 @@ def docx_file(tmp_path) -> Path:
 
 @pytest.fixture
 def xlsx_file(tmp_path) -> Path:
+    pytest.importorskip("openpyxl", reason="openpyxl diperlukan untuk uji Excel")
     from openpyxl import Workbook
     from openpyxl.comments import Comment
     from openpyxl.styles import Font, PatternFill

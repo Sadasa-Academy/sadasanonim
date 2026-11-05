@@ -70,30 +70,79 @@ def _password(confirm: bool) -> str:
     raise SystemExit("Dibatalkan: password vault tidak memenuhi syarat.")
 
 
+def _plan(args, settings):
+    """Rencana dari --rencana, ditambah --kolom / --abaikan-kolom. None bila tidak ada keduanya."""
+    from .plan import FieldRule, Plan, parse_cli_field
+    plan = Plan.load(Path(args.rencana)) if getattr(args, "rencana", None) else None
+    extra = list(getattr(args, "kolom", None) or [])
+    skip = list(getattr(args, "abaikan_kolom", None) or [])
+    if extra or skip:
+        plan = plan or Plan()
+        for spec in extra:
+            name, rule = parse_cli_field(spec)
+            plan.fields[name] = rule
+        for name in skip:
+            plan.fields[name.strip()] = FieldRule(action="biarkan")
+    if plan:
+        plan.validate(settings)
+    return plan
+
+
+def print_inventory(sess, r, cats, detail: bool = False) -> None:
+    print(f"\n● {r.source.name}")
+    if r.error:
+        print(f"  galat: {r.error}")
+        return
+    if r.template_applied:
+        print(f"  templat diterapkan: {r.template_applied}")
+    if r.fields:
+        print(f"  {'Field':28s} {'Kategori':30s} {'Aksi':22s} {'Sumber':10s} {'Terisi':>8s} {'Unik':>5s}  Contoh")
+        for name, st in r.fields.items():
+            action, cid, tech, source = sess.field_action(r, name)
+            kat = cats[cid].nama if cid in cats else "—"
+            act = f"{tech}" if action == "anonimkan" else "biarkan"
+            flag = "⚠ " if st.potential_identifier else "  "
+            print(f"{flag}{name[:28]:28s} {kat[:30]:30s} {act[:22]:22s} {source[:10]:10s} {st.cells:8d} "
+                  f"{st.unique_ratio * 100:4.0f}%  {', '.join(st.samples[:2])}")
+        warn = [n for n, st in r.fields.items() if st.potential_identifier]
+        if warn:
+            print("\n  ⚠ Kolom berikut tampak seperti pengenal unik tetapi tidak dianonimkan:")
+            for n in warn:
+                print(f'     {n}  →  tambahkan: --kolom "{n}=pengenal_lain"')
+    if r.free_detected:
+        print("\n  Teks bebas (di luar kolom):")
+        for cid, n in r.free_detected.most_common():
+            print(f"    {cats[cid].nama:32s} {n:6d} temuan · diproses {r.free_processed.get(cid, 0)}")
+    if detail:
+        print("\n  Rincian temuan:")
+        for f in sorted(r.findings, key=lambda x: x.id):
+            status = "diproses" if sess.pipeline.auto_accept(f) else "dibiarkan"
+            print(f"    {f.confidence:4.2f}  {status:9s}  {cats[f.category_id].nama[:28]:28s}  {f.masked_preview()[:24]:24s}  "
+                  f"{f.field or ''}")
+    for n in r.doc.notes:
+        print(f"  catatan: {n}")
+
+
 def cmd_pindai(args) -> int:
     from .engine import Session
     s = _settings(args)
-    sess = Session(s)
+    sess = Session(s, plan=_plan(args, s), use_templates=not args.tanpa_templat)
     sess.scan([Path(p) for p in args.berkas])
     cats = s.categories()
     for r in sess.results:
-        print(f"\n● {r.source.name}")
-        if r.error:
-            print(f"  galat: {r.error}")
-            continue
-        fs = r.findings
-        if not fs:
-            print("  tidak ada temuan")
-            continue
-        for seg in r.doc.segments:
-            for f in seg.findings:
-                if s.technique_for(f.category_id) == "biarkan":
-                    status = "dibiarkan"
-                else:
-                    status = "otomatis" if sess.pipeline.auto_accept(f) else "tinjau"
-                print(f"  {f.confidence:4.2f}  {status:9s}  {cats[f.category_id].nama:28s}  {f.masked_preview():24s}  {seg.location}")
-        for n in r.doc.notes:
-            print(f"  catatan: {n}")
+        print_inventory(sess, r, cats, detail=args.detail)
+    if args.tulis_rencana:
+        ok = [r for r in sess.results if r.doc and not r.error]
+        if len(ok) != 1:
+            print("--tulis-rencana memerlukan tepat satu berkas.", file=sys.stderr)
+            return 1
+        sess.effective_plan(ok[0]).save(Path(args.tulis_rencana))
+        print(f"\nRencana ditulis ke {args.tulis_rencana}. Edit lalu jalankan: anonimkan … --rencana {args.tulis_rencana}")
+    if args.simpan_templat:
+        from .plan import save_template
+        ok = [r for r in sess.results if r.doc and not r.error]
+        path = save_template(sess.effective_plan(ok[0]), args.simpan_templat)
+        print(f"Templat disimpan: {path}")
     return 0
 
 
@@ -113,8 +162,15 @@ def cmd_anonimkan(args) -> int:
     def prog(msg, frac):
         if not args.diam:
             print(f"[{int(frac * 100):3d}%] {msg}", file=sys.stderr)
-    sess = Session(s, progress=prog)
+    sess = Session(s, progress=prog, plan=_plan(args, s), use_templates=not args.tanpa_templat)
     sess.scan([Path(p) for p in args.berkas])
+    for r in sess.results:
+        if r.template_applied:
+            print(f"Templat '{r.template_applied}' diterapkan ke {r.source.name}.", file=sys.stderr)
+        warn = [n for n, st in r.fields.items() if st.potential_identifier]
+        if warn:
+            print(f"Peringatan: {r.source.name} — kolom berpotensi pengenal tidak dianonimkan: {', '.join(warn)}. "
+                  "Gunakan --kolom bila perlu.", file=sys.stderr)
     sess.apply(Path(args.output), Path(args.vault) if args.vault else None, vault_pw, verify=not args.tanpa_verifikasi)
     summ = sess.summary()
     rep = report.build(sess)
@@ -192,9 +248,19 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--whitelist", action="append", help="Teks yang tidak dianonimkan (boleh berulang)")
         sp.add_argument("--nonaktif", help="id kategori yang dimatikan, dipisah koma")
 
-    sp = sub.add_parser("pindai", help="Pindai berkas dan tampilkan temuan (tersamar)")
+    def fields(sp):
+        sp.add_argument("--rencana", help="Berkas rencana YAML (field mana dianonimkan, sebagai apa)")
+        sp.add_argument("--kolom", action="append", help='Field manual: "Nama Kolom=kategori[:teknik]" (boleh berulang)')
+        sp.add_argument("--abaikan-kolom", action="append", dest="abaikan_kolom", help="Kolom yang dibiarkan (boleh berulang)")
+        sp.add_argument("--tanpa-templat", action="store_true", help="Jangan terapkan templat tersimpan otomatis")
+
+    sp = sub.add_parser("pindai", help="Pindai berkas: inventaris field & temuan (tersamar)")
     sp.add_argument("berkas", nargs="+")
+    sp.add_argument("--detail", action="store_true", help="Tampilkan rincian setiap temuan")
+    sp.add_argument("--tulis-rencana", dest="tulis_rencana", help="Tulis rencana YAML yang bisa diedit")
+    sp.add_argument("--simpan-templat", dest="simpan_templat", help="Simpan rencana sebagai templat bernama")
     common(sp)
+    fields(sp)
     sp.set_defaults(fn=cmd_pindai)
 
     sp = sub.add_parser("anonimkan", help="Anonimkan berkas ke folder output")
@@ -208,6 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--tanpa-verifikasi", action="store_true")
     sp.add_argument("--diam", action="store_true", help="Tanpa progres")
     common(sp)
+    fields(sp)
     sp.set_defaults(fn=cmd_anonimkan)
 
     sp = sub.add_parser("pulihkan", help="Pulihkan nilai asli dari vault ke berkas baru")

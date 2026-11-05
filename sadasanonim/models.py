@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Optional
 
 TEKNIK = ("redaksi", "masking", "generalisasi", "pseudonim", "sintetis", "hmac", "biarkan")
@@ -31,11 +31,19 @@ class Category:
         return self.klasifikasi == "spesifik"
 
 
-@dataclass
+def mask_preview(t: str) -> str:
+    """Pratinjau tersamar untuk GUI/CLI — tidak pernah memperlihatkan nilai utuh."""
+    if len(t) <= 4:
+        return "•" * len(t)
+    keep = 1 if len(t) < 10 else 2
+    return "".join(ch if i < keep or i >= len(t) - keep or ch in " -/@" else "•" for i, ch in enumerate(t))
+
+
+@dataclass(slots=True)
 class Finding:
     """Satu temuan data pribadi/sensitif di dalam sebuah segmen teks.
 
-    `start`/`end` adalah offset karakter di `Segment.text`. `text` adalah nilai aslinya — objek ini
+    `start`/`end` adalah offset karakter di teks segmen. `text` adalah nilai aslinya — objek ini
     tidak boleh ditulis ke log atau laporan; gunakan `masked_preview()` untuk tampilan.
     """
 
@@ -48,25 +56,25 @@ class Finding:
     signals: tuple[str, ...] = ()
     id: str = ""
     segment_id: str = ""
-    # None = belum diputuskan (ikuti ambang), True = diterima, False = ditolak
+    # None = ikuti ambang, True = diproses, False = dibiarkan
     decision: Optional[bool] = None
+    # Diisi oleh rencana/field manual: teknik & reversibilitas khusus untuk temuan ini
+    technique: Optional[str] = None
+    reversible: Optional[bool] = None
+    field: Optional[str] = None
+    # Asal keputusan: "otomatis" | "rencana" | "manual" | "pengguna"
+    source: str = "otomatis"
 
     def overlaps(self, other: "Finding") -> bool:
         return self.start < other.end and other.start < self.end
 
     def masked_preview(self) -> str:
-        """Pratinjau tersamar untuk GUI — tidak pernah memperlihatkan nilai utuh."""
-        t = self.text
-        if len(t) <= 4:
-            return "•" * len(t)
-        keep = 1 if len(t) < 10 else 2
-        out = []
-        for i, ch in enumerate(t):
-            if i < keep or i >= len(t) - keep or ch in " -/@":
-                out.append(ch)
-            else:
-                out.append("•")
-        return "".join(out)
+        return mask_preview(self.text)
+
+    def copy(self) -> "Finding":
+        return Finding(self.start, self.end, self.text, self.category_id, self.confidence, self.detector,
+                       self.signals, self.id, self.segment_id, self.decision, self.technique, self.reversible,
+                       self.field, self.source)
 
 
 class TextRun:
@@ -89,20 +97,27 @@ class TextRun:
         self._set(value)
 
 
-@dataclass
+@dataclass(slots=True)
 class Segment:
-    """Unit teks yang dipindai: paragraf, sel, item JSON, atau baris teks."""
+    """Unit teks yang dipindai: paragraf, sel, item JSON, atau baris teks.
+
+    `field` adalah nama kolom/field untuk data tabular (CSV, Excel, tabel Word, kunci JSON), atau
+    None untuk teks bebas. Inventaris field dan rencana anonimisasi dikelompokkan berdasarkan ini.
+    """
 
     id: str
-    runs: list[TextRun]
+    runs: list
     location: str
     headers: tuple[str, ...] = ()
     kind: str = "teks"
-    findings: list[Finding] = field(default_factory=list)
+    field: Optional[str] = None
 
     @property
     def text(self) -> str:
-        return "".join(r.get() for r in self.runs)
+        runs = self.runs
+        if len(runs) == 1:
+            return runs[0].get()
+        return "".join(r.get() for r in runs)
 
 
 @dataclass

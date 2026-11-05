@@ -572,6 +572,35 @@ kategori:
     header: [gaji, penghasilan, pendapatan, income, salary, aset, harta, kewajiban, utang, hutang, cicilan,
              angsuran, take home pay, thp, penghasilan per bulan]
 
+  - id: pengenal_investor
+    nomor: null
+    kelompok: Keuangan
+    nama: Nomor identitas investor/nasabah (SID, SRE, RDN)
+    klasifikasi: umum
+    label_token: SID
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: []
+    header: [sid, nomor sid, no sid, no. sid, kode sid, single investor identification, single investor id,
+             sre, sub rekening efek, nomor sre, no sre, nomor sub rekening efek, rdn, rekening dana nasabah,
+             nomor rdn, no rdn, kode nasabah, client code, kode klien, investor id, id investor]
+    catatan: >-
+      Tambahan di luar 48 jenis. SID diterbitkan KSEI dan unik per investor; menjadi kunci penghubung
+      seluruh kepemilikan efek sehingga tergolong Data Pribadi (dapat mengidentifikasi, Pasal 1 & 4 ayat 3).
+      Pseudonim konsisten menjaga analisis lintas berkas tanpa membuka nilai aslinya.
+
+  - id: pengenal_lain
+    nomor: null
+    kelompok: Lainnya
+    nama: Pengenal unik lainnya
+    klasifikasi: umum
+    label_token: ID
+    teknik: pseudonim
+    dapat_dipulihkan: true
+    detektor: []
+    header: []
+    catatan: Dipakai untuk field manual — kolom berisi pengenal unik yang tidak cocok dengan kategori lain.
+
   # ── Data turunan ───────────────────────────────────────────────────────────
   - id: data_kombinasi
     nomor: 46

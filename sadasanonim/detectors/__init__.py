@@ -12,6 +12,7 @@ from .rules import NEEDS_DIGIT, REGISTRY, Ctx
 
 # Temuan di bawah batas ini dibuang sama sekali (terlalu lemah untuk ditinjau).
 FLOOR = 0.40
+CACHE_MAX = 400_000
 
 
 class DetectionPipeline:
@@ -31,11 +32,28 @@ class DetectionPipeline:
         self.fns = fns
         self.headers = HeaderMatcher(settings.active_categories())
         self.whitelist = [w.strip().lower() for w in settings.whitelist if w.strip()]
+        # Data tabular berisi banyak nilai berulang (kota, status, kewarganegaraan): hasil deteksi di-cache.
+        self._cache: dict[tuple[str, tuple[str, ...]], list[tuple]] = {}
 
     # ── API utama ───────────────────────────────────────────────────────────
     def detect(self, text: str, headers: Iterable[str] = ()) -> list[Finding]:
         if not text or not text.strip():
             return []
+        headers = tuple(headers)
+        cacheable = len(text) <= 300
+        if cacheable:
+            hit = self._cache.get((text, headers))
+            if hit is not None:
+                return [Finding(*t) for t in hit]
+        found = self._detect(text, headers)
+        if cacheable:
+            if len(self._cache) >= CACHE_MAX:
+                self._cache.clear()
+            self._cache[(text, headers)] = [(f.start, f.end, f.text, f.category_id, f.confidence, f.detector, f.signals)
+                                            for f in found]
+        return found
+
+    def _detect(self, text: str, headers: tuple[str, ...]) -> list[Finding]:
         ctx = Ctx(text=text, active=self.active, keywords=tuple(self.settings.keywords), today=self.today)
         has_digit = any(ch.isdigit() for ch in text)
         for fn in self.fns:
@@ -67,10 +85,11 @@ class DetectionPipeline:
         return Finding(s, e, text[s:e], cid, conf, "header", ("header-kolom",))
 
     def auto_accept(self, f: Finding) -> bool:
-        """Apakah temuan diproses tanpa keputusan manual."""
+        """Apakah temuan diproses (keputusan eksplisit menang atas ambang)."""
         if f.decision is not None:
             return f.decision
-        return f.confidence >= self.settings.threshold and self.settings.technique_for(f.category_id) != "biarkan"
+        tech = f.technique or self.settings.technique_for(f.category_id)
+        return f.confidence >= self.settings.threshold and tech != "biarkan"
 
     def _whitelisted(self, text: str, f: Finding) -> bool:
         if not self.whitelist:

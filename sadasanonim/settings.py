@@ -52,14 +52,16 @@ class Settings:
             raise ValueError(f"Teknik tidak dikenal untuk {cid}: {t}")
         return t
 
-    def is_reversible(self, cid: str) -> bool:
+    def is_reversible(self, cid: str, technique: str | None = None, want: bool | None = None) -> bool:
+        """Apakah nilai kategori ini disimpan di vault. `technique`/`want` = penimpaan dari rencana/field."""
         cat = self.categories()[cid]
         if cid == "kredensial_secret":
             return False  # secret tidak pernah disimpan di vault
-        want = self.reversible.get(cid, cat.dapat_dipulihkan)
+        if want is None:
+            want = self.reversible.get(cid, cat.dapat_dipulihkan)
         if cat.spesifik and not self.allow_reversible_specific:
             return False
-        return bool(want) and self.technique_for(cid) in ("pseudonim", "sintetis", "hmac")
+        return bool(want) and (technique or self.technique_for(cid)) in ("pseudonim", "sintetis", "hmac")
 
     def unlocked_specific(self) -> list[str]:
         """Kategori spesifik yang dibuat reversible — wajib dicatat di laporan audit."""

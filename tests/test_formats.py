@@ -26,6 +26,7 @@ def all_text_of_zip(path) -> str:
 
 
 def test_docx(docx_file, tmp_path):
+    pytest.importorskip("docx", reason="python-docx diperlukan untuk uji Word: pip install -e \".[dev]\"")
     from docx import Document
     sess = run([docx_file], tmp_path)
     r = sess.results[0]
@@ -47,6 +48,7 @@ def test_docx(docx_file, tmp_path):
 
 
 def test_xlsx(xlsx_file, tmp_path):
+    pytest.importorskip("openpyxl", reason="openpyxl diperlukan untuk uji Excel")
     import openpyxl
     sess = run([xlsx_file], tmp_path)
     r = sess.results[0]
@@ -125,6 +127,7 @@ def test_berkas_rusak_tidak_menghentikan_sesi(tmp_path, bad, txt_file):
 
 def test_docx_komentar_revisi_tautan(tmp_path):
     """Komentar, tracked changes, dan hyperlink mailto ikut dianonimkan."""
+    pytest.importorskip("docx", reason="python-docx diperlukan untuk uji Word: pip install -e \".[dev]\"")
     from docx import Document
     from docx.opc.constants import RELATIONSHIP_TYPE as RT
     from docx.oxml.ns import qn

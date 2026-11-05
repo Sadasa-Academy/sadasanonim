@@ -10,6 +10,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Iterator
 
 from ..models import Replacement, Segment, TextRun
 
@@ -28,6 +29,13 @@ class AdapterOptions:
 
 @dataclass
 class Document:
+    """Hasil membuka satu berkas.
+
+    Segmen disediakan lewat `iter_segments()`. Adapter untuk data besar (CSV, sel Excel) membuat
+    segmen secara malas setiap kali diiterasi agar ratusan ribu sel tidak harus disimpan sebagai
+    objek; adapter lain menyimpan daftar `segments`. ID segmen stabil antar-iterasi.
+    """
+
     path: Path
     format: str
     segments: list[Segment] = field(default_factory=list)
@@ -36,12 +44,30 @@ class Document:
     scrubbed: list[str] = field(default_factory=list)
     images_replaced: int = 0
     tracked_changes_accepted: int = 0
+    id_prefix: str = ""
+    # Sumber segmen tambahan yang dibuat malas (generator factory) — diatur adapter
+    lazy_sources: list = field(default_factory=list)
+    # Dokumen tertanam (DOCX/XLSX di dalam DOCX/XLSX)
+    nested: list = field(default_factory=list)
 
-    def add(self, runs: list[TextRun], location: str, headers=(), kind: str = "teks") -> Segment:
-        seg = Segment(id=f"s{len(self.segments) + 1}", runs=runs, location=location,
-                      headers=tuple(h for h in headers if h), kind=kind)
+    def add(self, runs: list[TextRun], location: str, headers=(), kind: str = "teks", field_name: str | None = None) -> Segment:
+        seg = Segment(id=f"{self.id_prefix}s{len(self.segments) + 1}", runs=runs, location=location,
+                      headers=tuple(h for h in headers if h), kind=kind, field=field_name)
         self.segments.append(seg)
         return seg
+
+    def iter_segments(self) -> Iterator[Segment]:
+        for src in self.lazy_sources:
+            yield from src()
+        yield from self.segments
+        for _name, _adapter, nested in self.nested:
+            yield from nested.iter_segments()
+
+    def get_segment(self, seg_id: str) -> Segment | None:
+        for seg in self.iter_segments():
+            if seg.id == seg_id:
+                return seg
+        return None
 
     def note(self, msg: str) -> None:
         if msg not in self.notes:

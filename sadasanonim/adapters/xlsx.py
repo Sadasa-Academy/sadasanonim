@@ -11,19 +11,20 @@ Konteks header kolom diambil dari definisi Tabel Excel bila ada, atau dari baris
 
 from __future__ import annotations
 
+import copy
 import posixpath
 import re
-from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from lxml import etree
 
-from ..models import TextRun
+from ..models import Segment, TextRun
 from .base import Adapter, Document
 from .ooxml import (
     NS,
+    XML_SPACE,
     Package,
     attribute_run,
     element_text_run,
@@ -58,9 +59,9 @@ class XlsxAdapter(Adapter):
             doc.note("Workbook berisi makro (VBA). Kode makro tidak dipindai — tinjau manual sebelum dibagikan.")
         return doc
 
-    def open_bytes(self, data: bytes, name: str, prefix: str) -> Document:
+    def open_bytes(self, data: bytes, name: str, prefix: str, id_prefix: str = "") -> Document:
         pkg = Package(data, name)
-        doc = Document(path=Path(name), format="xlsx")
+        doc = Document(path=Path(name), format="xlsx", id_prefix=id_prefix)
         self._init(doc, pkg)
         self._load(pkg, doc, prefix=prefix)
         return doc
@@ -68,7 +69,6 @@ class XlsxAdapter(Adapter):
     @staticmethod
     def _init(doc: Document, pkg: Package) -> None:
         doc._pkg = pkg  # type: ignore[attr-defined]
-        doc._nested = []  # type: ignore[attr-defined]
         doc._formula_cells = []  # type: ignore[attr-defined]
 
     # ── muat ────────────────────────────────────────────────────────────────
@@ -88,21 +88,15 @@ class XlsxAdapter(Adapter):
 
         sst_part = next((t for _, (typ, t, _) in wb_rels.items() if typ == "sharedStrings"), None)
         sst_items = pkg.xml(sst_part).findall(q("s", "si")) if sst_part and pkg.has(sst_part) else []
-        sst_usage: dict[int, list] = defaultdict(list)  # idx → [(lokasi, header)]
-
-        for sheet_name, part, _state in sheets:
+        sheet_meta = []
+        for si_, (sheet_name, part, _state) in enumerate(sheets):
             if not pkg.has(part):
                 continue
-            self._sheet(pkg, doc, part, sheet_name, prefix, sst_items, sst_usage)
-
-        for idx, uses in sorted(sst_usage.items()):
-            si = sst_items[idx]
-            ts = [t for t in si.iter(q("s", "t")) if t.getparent().tag != q("s", "rPh")]
-            if not ts:
-                continue
-            headers = tuple(sorted({h for _, h in uses if h}))
-            loc = uses[0][0] + (f" (+{len(uses) - 1} sel lain)" if len(uses) > 1 else "")
-            doc.add([element_text_run(pkg, sst_part, t) for t in ts], prefix + loc, headers, kind="sel")
+            meta = self._sheet(pkg, doc, part, sheet_name, prefix, sst_items)
+            if meta:
+                sheet_meta.append((si_ + 1, *meta))
+        multi = len(sheet_meta) > 1
+        doc.lazy_sources.append(lambda: self._cell_segments(pkg, doc, sheet_meta, sst_part, sst_items, prefix, multi))
 
         if self.options.scrub_metadata:
             doc.scrubbed += scrub_doc_props(pkg)
@@ -135,45 +129,18 @@ class XlsxAdapter(Adapter):
         if pkg.match(r"xl/externalLinks/.+"):
             doc.note("Workbook memiliki tautan eksternal ke berkas lain; path tautan tidak diubah.")
 
-    def _sheet(self, pkg, doc, part, sheet_name, prefix, sst_items, sst_usage) -> None:
+    def _sheet(self, pkg, doc, part, sheet_name, prefix, sst_items):
+        """Siapkan metadata sheet (header kolom, rumus). Sel dibuat sebagai segmen secara malas."""
         root = pkg.xml(part)
         table_headers = self._table_headers(pkg, part)
         rows = root.find(q("s", "sheetData"))
-        if rows is None:
-            return
-        header_row, headers = self._detect_header_row(rows, sst_items)
-        for row in rows.iter(q("s", "row")):
-            for c in row.iter(q("s", "c")):
-                ref = c.get("r", "")
-                m = _CELL_RE.fullmatch(ref)
-                if not m:
-                    continue
-                col, rnum = m.group(1), int(m.group(2))
-                header = table_headers(col, rnum) or (headers.get(col) if header_row and rnum > header_row else None)
-                loc = f"{sheet_name}!{ref}"
-                t = c.get("t", "n")
-                f = c.find(q("s", "f"))
-                if f is not None:
+        meta = None
+        if rows is not None:
+            header_row, headers = self._detect_header_row(rows, sst_items)
+            for c in rows.iter(q("s", "c")):
+                if c.find(q("s", "f")) is not None:
                     doc._formula_cells.append((part, c))  # type: ignore[attr-defined]
-                    continue
-                if t == "s":
-                    v = c.find(q("s", "v"))
-                    if v is not None and v.text and v.text.isdigit():
-                        idx = int(v.text)
-                        if idx < len(sst_items):
-                            sst_usage[idx].append((loc, header))
-                elif t == "inlineStr":
-                    ts = [t_ for t_ in c.iter(q("s", "t")) if t_.getparent().tag != q("s", "rPh")]
-                    if ts:
-                        doc.add([element_text_run(pkg, part, t_) for t_ in ts], prefix + loc, (header,) if header else (), kind="sel")
-                elif t == "n":
-                    v = c.find(q("s", "v"))
-                    if v is None or not v.text:
-                        continue
-                    text = _number_text(v.text, header)
-                    if text is None:
-                        continue
-                    doc.add([_numeric_cell_run(pkg, part, c, text)], prefix + loc, (header,) if header else (), kind="sel")
+            meta = (sheet_name, part, rows, header_row, headers, table_headers)
         hf = root.find(q("s", "headerFooter"))
         if hf is not None:
             for el in hf:
@@ -182,6 +149,45 @@ class XlsxAdapter(Adapter):
         for _rid, (typ, target, el) in pkg.rels(part).items():
             if typ == "hyperlink" and target.lower().startswith(("mailto:", "http", "tel:")):
                 doc.add([attribute_run(pkg, pkg.rels_name(part), el, "Target")], f"{prefix}{sheet_name} · tautan", kind="tautan")
+        return meta
+
+    def _cell_segments(self, pkg, doc, sheet_meta, sst_part, sst_items, prefix, multi):
+        """Satu segmen per sel. Sel shared-string yang diubah disalin menjadi inline string
+        (copy-on-write) sehingga nilai yang sama di kolom lain — mis. "Jakarta Barat" di kolom
+        Alamat 2 yang dibiarkan — tidak ikut berubah."""
+        idp = doc.id_prefix
+        for snum, sheet_name, part, rows, header_row, headers, table_headers in sheet_meta:
+            for row in rows.iter(q("s", "row")):
+                for c in row.iter(q("s", "c")):
+                    ref = c.get("r", "")
+                    m = _CELL_RE.fullmatch(ref)
+                    if not m or c.find(q("s", "f")) is not None:
+                        continue
+                    col, rnum = m.group(1), int(m.group(2))
+                    header = table_headers(col, rnum) or (headers.get(col) if header_row and rnum > header_row else None)
+                    hdrs = (header,) if header else ()
+                    fname = (f"{sheet_name} › {header}" if multi else header) if header else None
+                    sid = f"{idp}{snum}!{ref}"
+                    loc = f"{prefix}{sheet_name}!{ref}"
+                    t = c.get("t", "n")
+                    if t == "s":
+                        v = c.find(q("s", "v"))
+                        if v is None or not v.text or not v.text.isdigit() or int(v.text) >= len(sst_items):
+                            continue
+                        cell = _SharedCell(pkg, part, c, sst_items[int(v.text)])
+                        if cell.ts:
+                            yield Segment(sid, cell.runs(), loc, hdrs, "sel", fname)
+                    elif t == "inlineStr":
+                        ts = [t_ for t_ in c.iter(q("s", "t")) if t_.getparent().tag != q("s", "rPh")]
+                        if ts:
+                            yield Segment(sid, [element_text_run(pkg, part, t_) for t_ in ts], loc, hdrs, "sel", fname)
+                    elif t == "n":
+                        v = c.find(q("s", "v"))
+                        if v is None or not v.text:
+                            continue
+                        text = _number_text(v.text, header)
+                        if text is not None:
+                            yield Segment(sid, [_numeric_cell_run(pkg, part, c, text)], loc, hdrs, "sel", fname)
 
     def _detect_header_row(self, rows, sst_items) -> tuple[int | None, dict[str, str]]:
         """Baris pertama yang memiliki ≥ 2 sel teks dan tidak didominasi angka dianggap header."""
@@ -285,21 +291,22 @@ class XlsxAdapter(Adapter):
 
     def _embeddings(self, pkg, doc, prefix) -> None:
         from .docx import DocxAdapter
-        for name in pkg.match(r"xl/embeddings/.+\.(?:xlsx|xlsm|docx)"):
+        for i, name in enumerate(pkg.match(r"xl/embeddings/.+\.(?:xlsx|xlsm|docx)")):
             ad = XlsxAdapter(self.options) if name.endswith((".xlsx", ".xlsm")) else DocxAdapter(self.options)
             try:
-                nested = ad.open_bytes(pkg.read(name), posixpath.basename(name), prefix=f"{prefix}Objek tertanam {posixpath.basename(name)} › ")
+                nested = ad.open_bytes(pkg.read(name), posixpath.basename(name),
+                                       prefix=f"{prefix}Objek tertanam {posixpath.basename(name)} › ",
+                                       id_prefix=f"{doc.id_prefix}e{i + 1}/")
             except Exception:
                 doc.note("Objek tertanam tidak dapat dibuka dan tidak dipindai — tinjau manual.")
                 continue
-            doc.segments.extend(nested.segments)
             doc.images_replaced += nested.images_replaced
-            doc._nested.append((name, ad, nested))  # type: ignore[attr-defined]
+            doc.nested.append((name, ad, nested))
 
     # ── simpan ──────────────────────────────────────────────────────────────
     def to_bytes(self, doc: Document) -> bytes:
         pkg: Package = doc._pkg  # type: ignore[attr-defined]
-        for name, ad, nested in doc._nested:  # type: ignore[attr-defined]
+        for name, ad, nested in doc.nested:
             pkg.replace_bytes(name, ad.to_bytes(nested))
         if pkg.dirty - {"docProps/core.xml", "docProps/app.xml", "docProps/custom.xml"}:
             self._invalidate_formula_cache(pkg, doc)
@@ -359,6 +366,40 @@ def _number_text(raw: str, header: str | None) -> str | None:
             return s
         return None
     return format(d.normalize(), "f") if header else None
+
+
+class _SharedCell:
+    """Sel yang menunjuk shared string. Menulis = menyalin rich text ke inline string sel ini saja."""
+
+    __slots__ = ("pkg", "part", "c", "si", "ts", "cloned")
+
+    def __init__(self, pkg, part, c, si):
+        self.pkg, self.part, self.c, self.si = pkg, part, c, si
+        self.ts = [t for t in si.iter(q("s", "t")) if t.getparent().tag != q("s", "rPh")]
+        self.cloned = False
+
+    def runs(self) -> list:
+        return [TextRun((lambda i=i: self.ts[i].text or ""), (lambda value, i=i: self._set(i, value)))
+                for i in range(len(self.ts))]
+
+    def _set(self, i: int, value: str) -> None:
+        if not self.cloned:
+            c = self.c
+            for child in list(c):
+                if child.tag in (q("s", "v"), q("s", "is")):
+                    c.remove(child)
+            is_ = etree.SubElement(c, q("s", "is"))
+            for child in self.si:
+                if child.tag != q("s", "rPh") and child.tag != q("s", "phoneticPr"):
+                    is_.append(copy.deepcopy(child))
+            c.set("t", "inlineStr")
+            self.ts = [t for t in is_.iter(q("s", "t")) if t.getparent().tag != q("s", "rPh")]
+            self.cloned = True
+            self.pkg.mark(self.part)
+        t = self.ts[i]
+        t.text = value
+        if value != value.strip():
+            t.set(XML_SPACE, "preserve")
 
 
 def _numeric_cell_run(pkg: Package, part: str, c, text: str) -> TextRun:

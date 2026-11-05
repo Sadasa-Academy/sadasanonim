@@ -12,6 +12,7 @@ PW = "Uji-Password-2026"
 
 
 def test_siklus_vault(xlsx_file, docx_file, tmp_path):
+    pytest.importorskip("openpyxl", reason="openpyxl diperlukan untuk uji Excel")
     import openpyxl
     sess = Session(Settings())
     sess.scan([xlsx_file, docx_file])

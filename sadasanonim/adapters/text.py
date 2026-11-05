@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from ..models import TextRun
+from ..models import Segment, TextRun
 from .base import Adapter, Document
 
 
@@ -94,6 +94,13 @@ class _Field:
     def __init__(self, raw: str, value: str, quoted: bool):
         self.raw, self.value, self.original, self.quoted = raw, value, value, quoted
 
+    # _Field sekaligus berperan sebagai TextRun (hemat memori untuk jutaan sel)
+    def get(self) -> str:
+        return self.value
+
+    def set(self, value: str) -> None:
+        self.value = value
+
 
 def tokenize_csv(text: str, delim: str, quote: str = '"') -> tuple[list[list[_Field]], list[str]]:
     """Parser CSV yang mencatat teks mentah tiap sel dan pemisah baris aslinya.
@@ -174,15 +181,9 @@ class CsvAdapter(Adapter):
         values = [[f.value for f in r] for r in rows[:21]]
         headers: list[str] = []
         if rows and _looks_like_header(values):
-            headers = [f.value for f in rows[0]]
-        for r, row in enumerate(rows):
-            for c, field in enumerate(row):
-                if not field.value.strip():
-                    continue
-                h = headers[c] if headers and r > 0 and c < len(headers) else None
-                doc.add([_field_run(field)], f"Baris {r + 1}, kolom {c + 1}" + (f" ({h})" if h else ""),
-                        (h,) if h else (), kind="sel")
+            headers = [f.value.strip() for f in rows[0]]
         doc._csv = (rows, seps, delim, enc, bom)  # type: ignore[attr-defined]
+        doc.lazy_sources.append(lambda: _csv_segments(rows, headers))
         widths = {len(r) for r in rows if any(f.value for f in r)}
         if len(widths) > 2:
             doc.note("Jumlah kolom per baris tidak seragam; periksa hasil CSV.")
@@ -197,13 +198,25 @@ class CsvAdapter(Adapter):
         write_text(out_path, "".join(out), enc, bom)
 
 
-def _field_run(field: _Field) -> TextRun:
-    def get() -> str:
-        return field.value
-
-    def set_(value: str) -> None:
-        field.value = value
-    return TextRun(get, set_)
+def _csv_segments(rows: list[list[_Field]], headers: list[str]):
+    """Segmen dibuat saat diiterasi — tidak disimpan — agar berkas ratusan ribu baris tetap ringan."""
+    nh = len(headers)
+    for r, row in enumerate(rows):
+        if r == 0 and headers:
+            # baris header tetap dipindai (bisa berisi data), tanpa konteks kolom
+            for c, f in enumerate(row):
+                if f.value.strip():
+                    yield Segment(f"r{r}c{c}", [f], f"Baris 1, kolom {c + 1}", (), "header")
+            continue
+        for c, f in enumerate(row):
+            v = f.value
+            if not v or v.isspace():
+                continue
+            if c < nh and headers[c]:
+                h = headers[c]
+                yield Segment(f"r{r}c{c}", [f], f"Baris {r + 1}, kolom {c + 1}", (h,), "sel", h)
+            else:
+                yield Segment(f"r{r}c{c}", [f], f"Baris {r + 1}, kolom {c + 1}", (), "sel", f"Kolom {c + 1}")
 
 
 def _serialize(f: _Field, delim: str, quote: str = '"') -> str:
@@ -243,11 +256,11 @@ class JsonAdapter(Adapter):
             holder = {"lines": objs}
             for i, o in enumerate(objs):
                 if o is not None:
-                    self._walk(doc, objs, i, f"Baris {i + 1}", None)
+                    self._walk(doc, objs, i, f"Baris {i + 1}", None, "")
         else:
             obj = json.loads(text)
             holder = {"root": obj}
-            self._walk(doc, holder, "root", "$", None)
+            self._walk(doc, holder, "root", "$", None, "")
         indent = None
         m = re.search(r"\n([ \t]+)\S", text)
         if m and not lines_mode:
@@ -257,21 +270,24 @@ class JsonAdapter(Adapter):
                      _detect_newline(text), text.endswith(("\n", "\r")))
         return doc
 
-    def _walk(self, doc: Document, container, key, path: str, header: str | None) -> None:
+    def _walk(self, doc: Document, container, key, path: str, header: str | None, gpath: str) -> None:
+        """`gpath` = jalur tanpa indeks (mis. nasabah[].kontak.email) — menjadi nama field."""
         val = container[key]
         if isinstance(val, dict):
             for k in list(val):
-                self._walk(doc, val, k, f"{path}.{k}", str(k))
+                self._walk(doc, val, k, f"{path}.{k}", str(k), f"{gpath}.{k}" if gpath else str(k))
         elif isinstance(val, list):
             for i in range(len(val)):
-                self._walk(doc, val, i, f"{path}[{i}]", header)
+                self._walk(doc, val, i, f"{path}[{i}]", header, f"{gpath}[]")
         elif isinstance(val, str):
             if val.strip():
-                doc.add([_list_run(container, key)], path, (header,) if header else (), kind="nilai")
+                doc.add([_list_run(container, key)], path, (header,) if header else (), kind="nilai",
+                        field_name=gpath or None)
         elif isinstance(val, (int, float)) and not isinstance(val, bool):
             s = str(val)
             if header or len(s.lstrip("-")) >= 8:
-                doc.add([_json_number_run(container, key)], path, (header,) if header else (), kind="nilai")
+                doc.add([_json_number_run(container, key)], path, (header,) if header else (), kind="nilai",
+                        field_name=gpath or None)
 
     def save(self, doc: Document, out_path: Path) -> None:
         holder, lines_mode, indent, compact, ascii_, enc, bom, newline, trailing = doc._json  # type: ignore[attr-defined]

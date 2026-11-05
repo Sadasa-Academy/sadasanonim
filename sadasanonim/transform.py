@@ -48,19 +48,20 @@ class Transformer:
     def replacement_for(self, f: Finding, context: str = "") -> str | None:
         """Nilai pengganti untuk sebuah temuan, atau None bila teknik = 'biarkan'."""
         cid = f.category_id
-        tech = self.settings.technique_for(cid)
+        tech = f.technique or self.settings.technique_for(cid)
         if tech == "biarkan":
             return None
         cat = self.settings.categories()[cid]
-        key = (cid, _norm(cid, f.text))
-        if key in self._map and tech in ("pseudonim", "sintetis", "hmac"):
+        key = (cid, tech, _norm(cid, f.text))
+        stable = tech in ("pseudonim", "sintetis", "hmac")
+        if stable and key in self._map:
             out = self._map[key]
         else:
             out = self._make(tech, f, cat.label_token, context)
-            if tech in ("pseudonim", "sintetis", "hmac"):
+            if stable:
                 self._map[key] = out
                 self._used.add(out)
-        if tech in ("pseudonim", "sintetis", "hmac") and self.settings.is_reversible(cid):
+        if stable and self.settings.is_reversible(cid, tech, f.reversible):
             self.vault_entries.setdefault(out, VaultEntry(out, f.text, cid))
         self.stats[cid] = self.stats.get(cid, 0) + 1
         return out
@@ -121,18 +122,22 @@ def _norm(cid: str, text: str) -> str:
 
 
 def mask(text: str, cid: str = "") -> str:
-    """Masking parsial: angka disisakan 4 digit terakhir; email disisakan huruf pertama + domain."""
+    """Masking parsial: semua huruf & angka disamarkan kecuali 4 karakter terakhir.
+
+    Pemisah (spasi, titik, tanda hubung) dipertahankan agar bentuk nilai tetap terbaca. Untuk NIK/KK,
+    4 digit pertama (kode wilayah provinsi+kabupaten — bukan pengenal individu) ikut dipertahankan.
+    Email: huruf pertama + domain.
+    """
     if "@" in text and cid in ("alamat_email", ""):
         local, _, domain = text.partition("@")
         return (local[:1] + "*" * max(3, len(local) - 1)) + "@" + domain
-    d = v.digits(text)
-    if len(d) >= 6:
-        keep_head = 4 if cid in ("nik", "nomor_kk") else 0  # 4 digit pertama NIK = kode wilayah (umum)
+    total = sum(ch.isalnum() for ch in text)
+    if total >= 6:
+        keep_head = 4 if cid in ("nik", "nomor_kk") else 0
         keep_tail = 4
         out, seen = [], 0
-        total = len(d)
         for ch in text:
-            if ch.isdigit():
+            if ch.isalnum():
                 seen += 1
                 out.append(ch if seen <= keep_head or seen > total - keep_tail else "*")
             else:

@@ -36,6 +36,10 @@ def build(session: Session) -> dict:
             "gambar_diganti": r.doc.images_replaced if r.doc else 0,
             "tracked_changes_diterima": r.doc.tracked_changes_accepted if r.doc else 0,
             "catatan": r.doc.notes if r.doc else [],
+            "templat_diterapkan": r.template_applied,
+            "inventaris_field": _inventory(session, r),
+            "teks_bebas": {cid: {"terdeteksi": n, "diproses": r.free_processed.get(cid, 0)}
+                           for cid, n in r.free_detected.items()},
         })
     s = session.settings
     return {
@@ -68,6 +72,20 @@ def build(session: Session) -> dict:
     }
 
 
+def _inventory(session: Session, r) -> list[dict]:
+    """Inventaris field tanpa nilai: nama kolom, kategori, aksi, jumlah, keunikan."""
+    out = []
+    for name, st in r.fields.items():
+        action, cid, tech, source = session.field_action(r, name)
+        out.append({
+            "field": name, "aksi": action, "kategori": cid, "teknik": tech, "sumber_keputusan": source,
+            "sel_terisi": st.cells, "persen_unik": round(st.unique_ratio * 100, 1),
+            "diproses": sum(st.processed.values()), "dibiarkan": st.kept,
+            "berpotensi_pengenal": st.potential_identifier,
+        })
+    return out
+
+
 def write_json(report: dict, path: Path) -> None:
     Path(path).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -98,6 +116,14 @@ def render_html(r: dict) -> str:
     notes = "".join(f"<li><b>{_e(f['berkas_asli'])}</b>: {_e(n)}</li>" for f in r["berkas"] for n in f["catatan"])
     residual = "".join(f"<li><b>{_e(f['berkas_asli'])}</b> · {_e(x['lokasi'])} · {_e(cats.get(x['kategori'], {}).get('nama', x['kategori']))}</li>"
                        for f in r["berkas"] for x in f["sisa_setelah_verifikasi"])
+    inv_rows = ""
+    for f in r["berkas"]:
+        for x in f.get("inventaris_field") or []:
+            warn = " <span class='b spes'>berpotensi pengenal</span>" if x["berpotensi_pengenal"] else ""
+            kat = cats.get(x["kategori"], {}).get("nama", x["kategori"] or "—") if x["kategori"] else "—"
+            inv_rows += (f"<tr><td>{_e(f['berkas_asli'])}</td><td>{_e(x['field'])}{warn}</td><td>{_e(kat)}</td>"
+                         f"<td>{_e(x['aksi'])}{(' · ' + _e(x['teknik'])) if x['teknik'] else ''}</td>"
+                         f"<td>{_e(x['sumber_keputusan'])}</td><td class='n'>{x['diproses']}</td><td class='n'>{x['persen_unik']}%</td></tr>")
     st = r["keamanan"]["self_test_jaringan"]
     return f"""<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -136,6 +162,7 @@ ul{{padding-left:20px}} footer{{margin-top:40px;color:var(--muted);font-size:12p
 <table><thead><tr><th>Kategori</th><th>Kelompok</th><th>Klasifikasi</th><th>Teknik</th><th>Jumlah</th></tr></thead><tbody>{rows_cat or '<tr><td colspan=5>Tidak ada temuan.</td></tr>'}</tbody></table>
 <h2>Berkas & integritas</h2>
 <table><thead><tr><th>Asli</th><th>Hasil</th><th>Temuan</th><th>Sisa</th><th>SHA-256 asli</th><th>SHA-256 hasil</th><th>Galat</th></tr></thead><tbody>{rows_file}</tbody></table>
+{('<h2>Inventaris field</h2><table><thead><tr><th>Berkas</th><th>Field</th><th>Kategori</th><th>Aksi</th><th>Sumber</th><th>Diproses</th><th>Unik</th></tr></thead><tbody>' + inv_rows + '</tbody></table>') if inv_rows else ''}
 {('<h2>Sisa temuan (perlu ditinjau)</h2><ul>' + residual + '</ul>') if residual else ''}
 {('<h2>Catatan</h2><div class="note"><ul>' + notes + '</ul></div>') if notes else ''}
 <h2>Kontrol keamanan</h2>
@@ -150,7 +177,8 @@ ul{{padding-left:20px}} footer{{margin-top:40px;color:var(--muted);font-size:12p
 
 
 # ── log audit lokal ──────────────────────────────────────────────────────────
-def audit_log_path() -> Path:
+def app_home() -> Path:
+    """Folder data aplikasi: log audit, templat rencana, pengaturan."""
     base = os.environ.get("SADASANONIM_HOME")
     if base:
         root = Path(base)
@@ -161,7 +189,11 @@ def audit_log_path() -> Path:
     else:
         root = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "sadasanonim"
     root.mkdir(parents=True, exist_ok=True)
-    return root / "audit.log"
+    return root
+
+
+def audit_log_path() -> Path:
+    return app_home() / "audit.log"
 
 
 def audit(event: str, **fields) -> None:
