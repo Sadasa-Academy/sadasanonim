@@ -1,9 +1,11 @@
 name: Rilis
 
-# Jalan saat tag versi di-push, mis.: git tag v0.2.0 && git push origin v0.2.0
+# Jalan saat tag versi di-push (git tag v0.2.0 && git push origin v0.2.0),
+# atau saat branch `rilis` di-push — tag v<versi> lalu dibuat otomatis dari sadasanonim/__init__.py.
 on:
   push:
     tags: ["v*"]
+    branches: [rilis]
   workflow_dispatch:
 
 permissions:
@@ -48,12 +50,20 @@ jobs:
 
   publish:
     needs: [macos, python]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/rilis'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write          # untuk tanda tangan Sigstore tanpa kunci (identitas GitHub Actions)
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Tentukan tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"
+          else TAG="v$(python3 -c 'import re;print(re.search(r"__version__\s*=\s*\"([^\"]+)\"",open("src/sadasanonim/__init__.py").read()).group(1))')"; fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"; echo "Tag rilis: $TAG"
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -67,5 +77,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "sadasanonim $GITHUB_REF_NAME" --notes "Lihat CHANGELOG.md. Verifikasi: SHA256SUMS.txt + berkas .sigstore."
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "sadasanonim $TAG" --notes "Lihat CHANGELOG.md. Verifikasi: SHA256SUMS.txt + berkas .sigstore."
