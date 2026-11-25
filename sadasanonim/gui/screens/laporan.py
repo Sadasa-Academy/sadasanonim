@@ -103,7 +103,7 @@ class LaporanPage(Page):
         ring = QLabel()
         ring.setPixmap(QPixmap(str(ASSETS / "ring.png")).scaled(120, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         ring.setStyleSheet("opacity:0.4;")
-        self.folder_btn = button("Tampilkan folder hasil", obj="Ghost")
+        self.folder_btn = button("Buka folder hasil", obj="Ghost")
         self.folder_btn.clicked.connect(self.open_folder)
         bh.addWidget(self.folder_btn)
         self.body.addWidget(self.banner)
@@ -135,7 +135,7 @@ class LaporanPage(Page):
         bv.addStretch(1)
         mid.addWidget(bc, 3)
         cc, cv = card(8, 18)
-        cv.addWidget(label("Kontrol & status", "H2"))
+        cv.addWidget(label("Pemeriksaan keamanan", "H2"))
         self.controls = QGridLayout()
         self.controls.setVerticalSpacing(8)
         cv.addLayout(self.controls)
@@ -147,7 +147,7 @@ class LaporanPage(Page):
         ih = QHBoxLayout()
         ih.addWidget(label("Berkas & integritas", "H2"))
         ih.addStretch(1)
-        ih.addWidget(label("Laporan tidak memuat nilai data pribadi — hanya jenis, jumlah, dan hash.", "Muted"))
+        ih.addWidget(label("Laporan ini tidak memuat data pribadi, hanya kategori, jumlah, dan hash berkas.", "Muted"))
         iv.addLayout(ih)
         self.files = QTableWidget(0, 5)
         self.files.setHorizontalHeaderLabels(["HASIL", "TEMUAN", "SISA", "SHA-256 ASLI", "SHA-256 HASIL"])
@@ -160,7 +160,7 @@ class LaporanPage(Page):
         self.notes = label("", "Muted", wrap=True)
         iv.addWidget(self.notes)
         self.body.addWidget(ic)
-        self.empty = label("Belum ada laporan. Selesaikan langkah 04 — Simpan & vault.", "Lead")
+        self.empty = label("Belum ada laporan. Selesaikan dulu langkah 04 (Simpan & vault).", "Lead")
         self.body.addWidget(self.empty)
 
     def refresh(self):
@@ -172,9 +172,9 @@ class LaporanPage(Page):
         if not has:
             return
         s = rep["ringkasan"]
-        self.banner_title.setText(f"{s['berhasil']} dari {s['berkas']} berkas berhasil dianonimkan")
-        self.banner_sub.setText(("Verifier tidak menemukan sisa data pribadi." if not s["sisa_setelah_verifikasi"] else
-                                 f"{s['sisa_setelah_verifikasi']} sisa temuan perlu ditinjau — lihat tabel di bawah.")
+        self.banner_title.setText(f"{s['berhasil']} dari {s['berkas']} berkas selesai disamarkan")
+        self.banner_sub.setText(("Verifikasi ulang tidak menemukan sisa data pribadi." if not s["sisa_setelah_verifikasi"] else
+                                 f"Ada {s['sisa_setelah_verifikasi']} sisa temuan yang perlu diperiksa di tabel bawah.")
                                 + f" · Status hukum: {s['status_hukum']}")
         for k, w in self.kpi.items():
             w.setText(f"{s[k]:,}".replace(",", "."))
@@ -188,16 +188,16 @@ class LaporanPage(Page):
         clear_layout(self.controls)
         st = rep["keamanan"]["self_test_jaringan"]
         items = [
-            ("ok" if st["hasil"] == "LULUS" else "warn", st["hasil"].title(), "Self-test jaringan",
-             f"diblokir oleh {st['diblokir_oleh'] or '—'} · ISO 27001 A.8.20"),
+            ("ok" if st["hasil"] == "LULUS" else "warn", st["hasil"].title(), "Uji isolasi jaringan",
+             f"Diblokir oleh {st['diblokir_oleh'] or '-'} · ISO 27001 A.8.20"),
             ("ok" if not s["sisa_setelah_verifikasi"] else "warn", "Lulus" if not s["sisa_setelah_verifikasi"] else "Tinjau",
-             f"Verifier: {s['sisa_setelah_verifikasi']} sisa temuan", "pindai ulang dengan aturan yang sama"),
+             f"Verifikasi ulang: {s['sisa_setelah_verifikasi']} sisa temuan", "Pemindaian ulang dengan aturan yang sama"),
             ("ok", "Selesai", "Metadata dibersihkan",
-             f"{sum(len(f['metadata_dibersihkan']) for f in rep['berkas'])} field · ISO 27001 A.8.10"),
+             f"{sum(len(f['metadata_dibersihkan']) for f in rep['berkas'])} properti · ISO 27001 A.8.10"),
             ("warn" if s["vault"] else "ok", "Pseudonim" if s["vault"] else "Satu arah", "Status hukum hasil",
-             "tetap Data Pribadi selama vault ada" if s["vault"] else "tanpa vault pemulihan"),
+             "Tetap Data Pribadi selama vault masih ada" if s["vault"] else "Anonim permanen, tanpa vault pemulihan"),
             ("warn" if s["kolom_berpotensi_pengenal"] else "ok", str(s["kolom_berpotensi_pengenal"]),
-             "Kolom berpotensi pengenal dibiarkan", "lihat inventaris field di laporan HTML"),
+             "Kolom mirip ID unik belum disamarkan", "Lihat inventaris kolom di laporan HTML"),
         ]
         for i, (kind, state, title, sub) in enumerate(items):
             self.controls.addWidget(Badge(state, kind), i, 0, Qt.AlignTop)
@@ -213,7 +213,7 @@ class LaporanPage(Page):
         self.files.setRowCount(len(rep["berkas"]))
         notes = []
         for r, f in enumerate(rep["berkas"]):
-            vals = [f["berkas_hasil"] or f"— {f['galat'] or 'gagal'}", str(f["temuan_diproses"]),
+            vals = [f["berkas_hasil"] or f"Gagal: {f['galat'] or 'tidak bisa diproses'}", str(f["temuan_diproses"]),
                     str(len(f["sisa_setelah_verifikasi"])), (f["sha256_asli"] or "")[:16] + "…",
                     ((f["sha256_hasil"] or "")[:16] + "…") if f["sha256_hasil"] else "—"]
             for c, v in enumerate(vals):
@@ -255,4 +255,4 @@ class LaporanPage(Page):
         pr.setOutputFileName(f)
         pr.setPageLayout(QPageLayout(QPageSize(QPageSize.A4), QPageLayout.Portrait, pr.pageLayout().margins()))
         doc.print_(pr)
-        QMessageBox.information(self, "sadasanonim", "Laporan PDF disimpan.")
+        QMessageBox.information(self, "sadasanonim", "Laporan PDF berhasil disimpan.")

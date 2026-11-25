@@ -124,7 +124,7 @@ class FieldModel(QAbstractTableModel):
         if role == Qt.DecorationRole and col == 1 and st.potential_identifier:
             return icon("warn", C["gold700"], 16)
         if role == Qt.ToolTipRole and col == 1 and st.potential_identifier:
-            return "Tampak seperti pengenal unik (nilai hampir semuanya berbeda) tetapi tidak dianonimkan."
+            return "Terlihat seperti ID unik karena hampir semua nilainya berbeda, tetapi belum disamarkan."
         if role == Qt.BackgroundRole:
             if st.potential_identifier:
                 return QBrush(QColor(C["gold50"]))
@@ -180,7 +180,7 @@ class ComboDelegate(QStyledItemDelegate):
     def createEditor(self, parent, option, idx):
         cb = QComboBox(parent)
         if self.kind == "cat":
-            cb.addItem("— Biarkan (jangan dianonimkan)", "__biarkan__")
+            cb.addItem("Biarkan (tidak disamarkan)", "__biarkan__")
             s = self.page.state.settings
             for cid, c in s.active_categories().items():
                 cb.addItem(f"{c.kelompok} › {c.nama}", cid)
@@ -309,7 +309,7 @@ class FieldDialog(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(22, 20, 22, 18)
         v.addWidget(label("Tambah field manual", "H2"))
-        v.addWidget(label("Seluruh isi kolom ini akan dianonimkan sebagai kategori yang dipilih, menimpa deteksi otomatis.",
+        v.addWidget(label("Seluruh isi kolom ini akan disamarkan sesuai kategori yang dipilih dan menggantikan deteksi otomatis.",
                           "Muted", wrap=True))
         form = QFormLayout()
         self.field = QComboBox()
@@ -318,7 +318,7 @@ class FieldDialog(QDialog):
         if preset_field:
             self.field.setCurrentText(preset_field)
         form.addRow("Kolom", self.field)
-        form.addRow("", label("Ketik “re:” di depan untuk pola regex, mis. re:^Catatan", "Muted"))
+        form.addRow("", label("Awali dengan “re:” untuk pola regex, misalnya re:^Catatan", "Muted"))
         self.cat = QComboBox()
         for cid, c in s.active_categories().items():
             self.cat.addItem(f"{c.kelompok} › {c.nama}", cid)
@@ -331,7 +331,7 @@ class FieldDialog(QDialog):
             if t != "biarkan":
                 self.tech.addItem(TECH_LABEL[t], t)
         form.addRow("Teknik", self.tech)
-        self.rev = QCheckBox("Simpan di vault agar dapat dipulihkan")
+        self.rev = QCheckBox("Simpan di vault agar bisa dipulihkan")
         form.addRow("", self.rev)
         v.addLayout(form)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -354,11 +354,11 @@ class PatternDialog(QDialog):
         v = QVBoxLayout(self)
         v.setContentsMargins(22, 20, 22, 18)
         v.addWidget(label("Pola nilai manual", "H2"))
-        v.addWidget(label("Untuk nilai yang tidak dikenali otomatis di teks bebas atau kolom mana pun, mis. format SID "
+        v.addWidget(label("Cocok untuk nilai yang belum terdeteksi otomatis di teks bebas maupun kolom, misalnya format SID "
                           "atau kode internal.", "Muted", wrap=True))
         form = QFormLayout()
         self.rx = QLineEdit()
-        self.rx.setPlaceholderText(r"mis. IDD\w{10,}")
+        self.rx.setPlaceholderText(r"Misalnya: IDD\w{10,}")
         form.addRow("Regex", self.rx)
         self.cat = QComboBox()
         for cid, c in page.state.settings.active_categories().items():
@@ -436,7 +436,7 @@ class TinjauPage(Page):
         v.setContentsMargins(0, 12, 0, 0)
         v.setSpacing(10)
         bar = QHBoxLayout()
-        bar.addWidget(label("Centang kolom yang dianonimkan. Klik kategori atau teknik untuk mengubahnya.", "Muted"), 1)
+        bar.addWidget(label("Centang kolom yang ingin disamarkan. Klik kategori atau teknik untuk mengubahnya.", "Muted"), 1)
         add = button("Field manual", icon_name="plus")
         add.clicked.connect(lambda: self.add_field())
         pat = button("Pola nilai…")
@@ -447,7 +447,7 @@ class TinjauPage(Page):
         menu = QMenu(more)
         menu.addAction("Ekspor rencana (YAML)…", self.export_plan)
         menu.addAction("Muat rencana (YAML)…", self.load_plan)
-        menu.addAction("Atur ulang ke deteksi otomatis", self.reset_plan)
+        menu.addAction("Reset ke deteksi otomatis", self.reset_plan)
         more.setMenu(menu)
         for b in (add, pat, tpl, more):
             bar.addWidget(b)
@@ -484,7 +484,7 @@ class TinjauPage(Page):
         m = QMenu(self)
         m.addAction("Tandai seluruh kolom sebagai…", lambda: self.add_field(name))
         m.addAction("Biarkan kolom ini", lambda: self._set_rule(name, FieldRule(action="biarkan")))
-        m.addAction("Kembalikan ke deteksi otomatis", lambda: self._clear_rule(name))
+        m.addAction("Reset ke deteksi otomatis", lambda: self._clear_rule(name))
         m.exec(self.field_view.viewport().mapToGlobal(pos))
 
     # ── tab temuan ──────────────────────────────────────────────────────────
@@ -524,9 +524,9 @@ class TinjauPage(Page):
         pl = QVBoxLayout(pv)
         pl.setContentsMargins(10, 0, 0, 0)
         ph = QHBoxLayout()
-        ph.addWidget(label("Pratinjau segmen", "H2"))
+        ph.addWidget(label("Pratinjau teks", "H2"))
         ph.addStretch(1)
-        self.show_result = QCheckBox("Perkiraan hasil")
+        self.show_result = QCheckBox("Lihat hasil samar")
         self.show_result.toggled.connect(lambda _: self._show_preview(self.finding_view.currentIndex()))
         ph.addWidget(self.show_result)
         pl.addLayout(ph)
@@ -535,7 +535,7 @@ class TinjauPage(Page):
         self.preview.setStyleSheet(f"font-family: Georgia, 'Times New Roman', serif; font-size:14px; background:{C['white']};")
         pl.addWidget(self.preview, 1)
         mh = QHBoxLayout()
-        mh.addWidget(label("Pilih teks di pratinjau, lalu tandai sebagai:", "Muted"))
+        mh.addWidget(label("Sorot teks di pratinjau, lalu tandai sebagai:", "Muted"))
         self.manual_cat = QComboBox()
         mh.addWidget(self.manual_cat, 1)
         mark = button("Tandai")
@@ -569,10 +569,10 @@ class TinjauPage(Page):
             self.file_combo.blockSignals(False)
             self.field_model.reload()
             self.finding_model.reload()
-            self.hint.setText("Belum ada hasil pindai. Kembali ke Profil dan tekan Pindai.")
+            self.hint.setText("Belum ada hasil pemindaian. Kembali ke langkah Profil & kategori, lalu klik Pindai.")
             return
         for r in sess.results:
-            self.file_combo.addItem(r.source.name + ("  — galat: " + r.error if r.error else ""))
+            self.file_combo.addItem(r.source.name + (" (gagal: " + r.error + ")" if r.error else ""))
         ok = self.state.ok_results
         self.file_combo.setCurrentIndex(sess.results.index(ok[min(self.state.current_file, len(ok) - 1)]) if ok else 0)
         self.file_combo.blockSignals(False)
@@ -590,7 +590,7 @@ class TinjauPage(Page):
             self.state.current_file = self.state.ok_results.index(r)
             self._load_file(default_tab=True)
         elif r.error:
-            QMessageBox.warning(self, "sadasanonim", f"{r.source.name} tidak dapat diproses: {r.error}")
+            QMessageBox.warning(self, "sadasanonim", f"{r.source.name} gagal diproses: {r.error}")
 
     def _load_file(self, default_tab: bool = False):
         res = self.res
@@ -598,7 +598,7 @@ class TinjauPage(Page):
             return
         if default_tab:
             self.tabs.setCurrentIndex(0 if res.is_tabular else 1)
-        self.template_note.setText(f"Templat “{res.template_applied}” diterapkan otomatis — struktur kolom sama persis."
+        self.template_note.setText(f"Templat “{res.template_applied}” dipakai otomatis karena susunan kolomnya sama persis."
                                    if res.template_applied else "")
         self.field_model.reload()
         self.finding_model.reload(self.filter.currentData() or "semua")
@@ -632,19 +632,19 @@ class TinjauPage(Page):
         warn = [n for n, st in res.fields.items() if st.potential_identifier]
         if warn:
             self.warn_box.text_label.setText(
-                "<b>Kolom berpotensi pengenal tidak dianonimkan:</b> " + ", ".join(warn) +
-                ". Nilainya hampir semuanya unik dan berbentuk kode. Klik kanan kolom di tabel → "
-                "<i>Tandai seluruh kolom sebagai…</i> bila termasuk data pribadi.")
+                "<b>Kolom ini terlihat seperti ID unik, tetapi belum disamarkan:</b> " + ", ".join(warn) +
+                ". Hampir semua nilainya unik dan berbentuk kode. Jika termasuk data pribadi, klik kanan kolom di tabel "
+                "lalu pilih <i>Tandai seluruh kolom sebagai…</i>.")
             self.warn_box.show()
         else:
             self.warn_box.hide()
         if res.free_detected:
             cats = sess.settings.categories()
             parts = [f"{cats[c].nama} {n}" for c, n in res.free_detected.most_common(6)]
-            self.free_label.setText("Teks di luar kolom: " + " · ".join(parts) + " — tinjau di tab Temuan.")
+            self.free_label.setText("Teks di luar kolom: " + " · ".join(parts) + ". Periksa di tab Temuan.")
         else:
             self.free_label.setText("")
-        self.hint.setText(f"{review} temuan perlu ditinjau — diproses sesuai ambang" if review else "")
+        self.hint.setText(f"{review} temuan perlu ditinjau (belum diproses otomatis)" if review else "")
 
     # ── aksi rencana ────────────────────────────────────────────────────────
     def reevaluate(self):
@@ -713,15 +713,15 @@ class TinjauPage(Page):
         if not res:
             return
         if not res.signature:
-            QMessageBox.information(self, "sadasanonim", "Templat hanya untuk berkas tabular dengan header kolom yang jelas.")
+            QMessageBox.information(self, "sadasanonim", "Templat hanya berlaku untuk berkas tabel yang punya header kolom jelas.")
             return
         name, ok = QInputDialog.getText(self, "Simpan sebagai templat",
-                                        "Nama templat (mis. KSEI – Daftar Pemegang Rekening):",
+                                        "Nama templat (misalnya: KSEI - Daftar Pemegang Rekening):",
                                         text=res.template_applied or "")
         if ok and name.strip():
             path = save_template(sess.effective_plan(res), name.strip())
-            QMessageBox.information(self, "sadasanonim", f"Templat disimpan. Berkas berikutnya dengan kolom yang sama "
-                                                         f"akan memakai pilihan ini otomatis.\n\n{path.name}")
+            QMessageBox.information(self, "sadasanonim", f"Templat disimpan ({path.name}). Berkas berikutnya dengan susunan "
+                                                         "kolom yang sama akan otomatis memakai aturan ini.")
 
     def export_plan(self):
         res = self.res
@@ -742,7 +742,7 @@ class TinjauPage(Page):
             plan = Plan.load(Path(f))
             plan.validate(self.state.settings)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "sadasanonim", f"Rencana tidak valid: {exc}")
+            QMessageBox.warning(self, "sadasanonim", f"Rencana tidak bisa dimuat: {exc}")
             return
         res.plan = plan
         self.reevaluate()
@@ -810,7 +810,7 @@ class TinjauPage(Page):
     def mark_selection(self):
         cur = self.preview.textCursor()
         if not cur.hasSelection() or self.show_result.isChecked() or not getattr(self, "_preview_seg", None):
-            QMessageBox.information(self, "sadasanonim", "Pilih teks di pratinjau (mode asli) terlebih dahulu.")
+            QMessageBox.information(self, "sadasanonim", "Sorot dulu teks di pratinjau (pastikan mode Lihat hasil samar tidak aktif).")
             return
         s, e = sorted((cur.selectionStart(), cur.selectionEnd()))
         self.state.session.add_manual(self.res, self._preview_seg, s, e, self.manual_cat.currentData())

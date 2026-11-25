@@ -90,7 +90,7 @@ class ProfilPage(Page):
                                "48 jenis data pribadi + tanggal lahir, NPWP, SID · 18 jenis spesifik (Pasal 4 ayat 2)",
                                "uu_pdp" in s.profiles, self._profiles_changed)
         self.iso = ProfileCard("ISO/IEC 27001:2022",
-                               "PII + kredensial, infrastruktur, label klasifikasi, metadata · A.5.12, A.5.34, A.8.10, A.8.11",
+                               "Data pribadi inti, kredensial, infrastruktur internal, label klasifikasi, dan metadata · A.5.12, A.5.34, A.8.10, A.8.11",
                                "iso27001" in s.profiles, self._profiles_changed)
         prof.addWidget(self.pdp)
         prof.addWidget(self.iso)
@@ -108,7 +108,7 @@ class ProfilPage(Page):
         lv.addLayout(hh)
         self.tree = QTreeWidget()
         self.tree.setColumnCount(4)
-        self.tree.setHeaderLabels(["JENIS DATA", "KLASIFIKASI", "TEKNIK", "DAPAT DIPULIHKAN"])
+        self.tree.setHeaderLabels(["JENIS DATA", "KLASIFIKASI", "TEKNIK", "BISA DIPULIHKAN"])
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         for i in (1, 2, 3):
             self.tree.header().setSectionResizeMode(i, QHeaderView.ResizeToContents)
@@ -121,8 +121,8 @@ class ProfilPage(Page):
         right.setSpacing(14)
         det, dv = card(10, 16)
         dv.addWidget(label("Deteksi", "H2"))
-        dv.addWidget(label("Regex + validator, kamus nama/wilayah/istilah, dan header kolom selalu aktif. "
-                           "Model NER opsional — lihat menu Model NER.", "Muted", wrap=True))
+        dv.addWidget(label("Regex, validator, kamus (nama, wilayah, istilah), dan header kolom selalu aktif. "
+                           "Model NER bersifat opsional dan bisa diatur di menu Model NER.", "Muted", wrap=True))
         th = QHBoxLayout()
         th.addWidget(label("Ambang confidence"))
         th.addStretch(1)
@@ -133,31 +133,31 @@ class ProfilPage(Page):
         self.slider.setRange(40, 95)
         self.slider.valueChanged.connect(self._threshold)
         dv.addWidget(self.slider)
-        dv.addWidget(label("Di bawah ambang: tidak diproses otomatis, ditandai “perlu ditinjau”.", "Muted", wrap=True))
+        dv.addWidget(label("Temuan di bawah ambang tidak diubah otomatis dan masuk daftar “perlu ditinjau”.", "Muted", wrap=True))
         right.addWidget(det)
 
         wl, wv = card(8, 16)
         wv.addWidget(label("Pengecualian & kata kunci", "H2"))
         wv.addWidget(label("TIDAK DIANONIMKAN (SATU PER BARIS)", "MonoLabel"))
         self.whitelist = QPlainTextEdit()
-        self.whitelist.setPlaceholderText("mis. nama perusahaan Anda, nama regulator")
+        self.whitelist.setPlaceholderText("Misalnya: nama perusahaan Anda, nama regulator")
         self.whitelist.setFixedHeight(70)
         self.whitelist.textChanged.connect(self._lists)
         wv.addWidget(self.whitelist)
         wv.addWidget(label("KATA KUNCI RAHASIA (ISO 27001)", "MonoLabel"))
         self.keywords = QPlainTextEdit()
-        self.keywords.setPlaceholderText("mis. nama proyek, codename, nama klien")
+        self.keywords.setPlaceholderText("Misalnya: nama proyek, codename, nama klien")
         self.keywords.setFixedHeight(70)
         self.keywords.textChanged.connect(self._lists)
         wv.addWidget(self.keywords)
         right.addWidget(wl)
 
         lock, lkv = card(8, 16)
-        self.unlock = QCheckBox("Izinkan data spesifik dibuat dapat dipulihkan")
+        self.unlock = QCheckBox("Izinkan data spesifik bisa dipulihkan")
         self.unlock.toggled.connect(self._unlock)
         lkv.addWidget(self.unlock)
-        lkv.addWidget(note("Data spesifik (kesehatan, biometrik, genetika, hukum, anak, keuangan) dikunci ke teknik yang "
-                           "tidak dapat dipulihkan. Membuka kunci dicatat di laporan audit.", "danger"))
+        lkv.addWidget(note("Data spesifik (kesehatan, biometrik, genetika, hukum, anak, dan keuangan) secara bawaan dikunci "
+                           "agar tidak bisa dipulihkan. Jika kunci dibuka, perubahannya tercatat di laporan audit.", "danger"))
         right.addWidget(lock)
         right.addStretch(1)
         rw = QWidget()
@@ -220,7 +220,7 @@ class ProfilPage(Page):
             it.setCheckState(0, Qt.Unchecked if cid in s.disabled else Qt.Checked)
             tip = c.catatan or ""
             if c.nomor:
-                tip = f"No. {c.nomor} di inventarisasi 48 jenis. " + tip
+                tip = f"No. {c.nomor} dari 48 jenis data pribadi. " + tip
             it.setToolTip(0, tip.strip())
             text, kind = KLAS[c.klasifikasi]
             self.tree.setItemWidget(it, 1, _wrap(Badge(text, kind)))
@@ -230,8 +230,8 @@ class ProfilPage(Page):
             sw = Switch(s.is_reversible(cid))
             locked = cid == "kredensial_secret" or (c.spesifik and not s.allow_reversible_specific)
             sw.setEnabled(not locked and s.technique_for(cid) in ("pseudonim", "sintetis", "hmac"))
-            sw.setToolTip("Dikunci untuk data spesifik/kredensial" if locked else
-                          "Simpan nilai asli di vault agar bisa dipulihkan (hanya pseudonim/sintetis/HMAC)")
+            sw.setToolTip("Dikunci untuk data spesifik dan kredensial" if locked else
+                          "Simpan nilai asli di vault agar bisa dipulihkan (khusus pseudonim, sintetis, atau HMAC)")
             sw.toggled.connect(lambda on, cid=cid: self._rev(cid, on))
             self.tree.setItemWidget(it, 3, _wrap(sw))
         for g in groups.values():
@@ -303,8 +303,8 @@ class ProfilPage(Page):
         if on:
             ok = QMessageBox.question(
                 self, "Buka kunci data spesifik",
-                "Data spesifik (Pasal 4 ayat 2 UU PDP) akan dapat dibuat reversible lewat vault. "
-                "Keputusan ini dicatat di laporan audit. Lanjutkan?") == QMessageBox.Yes
+                "Data spesifik (Pasal 4 ayat 2 UU PDP) akan bisa dipulihkan kembali lewat vault. "
+                "Keputusan ini tercatat di laporan audit. Tetap buka kunci?") == QMessageBox.Yes
             if not ok:
                 self.unlock.setChecked(False)
                 return
@@ -320,7 +320,7 @@ class ProfilPage(Page):
         try:
             self.state.settings = Settings.load(Path(f))
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "sadasanonim", f"Preset tidak valid: {exc}")
+            QMessageBox.warning(self, "sadasanonim", f"Preset tidak bisa dimuat: {exc}")
             return
         self.state.session = None
         self.win.refresh_status()

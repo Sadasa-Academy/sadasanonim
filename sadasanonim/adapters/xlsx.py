@@ -56,7 +56,7 @@ class XlsxAdapter(Adapter):
         self._init(doc, pkg)
         self._load(pkg, doc, prefix="")
         if Path(path).suffix.lower() == ".xlsm" or pkg.has("xl/vbaProject.bin"):
-            doc.note("Workbook berisi makro (VBA). Kode makro tidak dipindai — tinjau manual sebelum dibagikan.")
+            doc.note("Workbook ini berisi makro VBA. Kode makro tidak dipindai, jadi periksa manual sebelum dibagikan.")
         return doc
 
     def open_bytes(self, data: bytes, name: str, prefix: str, id_prefix: str = "") -> Document:
@@ -124,10 +124,10 @@ class XlsxAdapter(Adapter):
             done, skipped = replace_images(pkg, r"xl/media/.+")
             doc.images_replaced += done
             if skipped:
-                doc.note(f"{skipped} gambar berformat vektor tidak diganti — tinjau manual.")
+                doc.note(f"{skipped} gambar vektor tidak diganti otomatis; periksa manual.")
         self._embeddings(pkg, doc, prefix)
         if pkg.match(r"xl/externalLinks/.+"):
-            doc.note("Workbook memiliki tautan eksternal ke berkas lain; path tautan tidak diubah.")
+            doc.note("Workbook ini punya tautan eksternal ke berkas lain; path tautan tidak diubah.")
 
     def _sheet(self, pkg, doc, part, sheet_name, prefix, sst_items):
         """Siapkan metadata sheet (header kolom, rumus). Sel dibuat sebagai segmen secara malas."""
@@ -298,7 +298,7 @@ class XlsxAdapter(Adapter):
                                        prefix=f"{prefix}Objek tertanam {posixpath.basename(name)} › ",
                                        id_prefix=f"{doc.id_prefix}e{i + 1}/")
             except Exception:
-                doc.note("Objek tertanam tidak dapat dibuka dan tidak dipindai — tinjau manual.")
+                doc.note("Objek tertanam gagal dibuka sehingga tidak dipindai; periksa manual.")
                 continue
             doc.images_replaced += nested.images_replaced
             doc.nested.append((name, ad, nested))
@@ -333,7 +333,7 @@ class XlsxAdapter(Adapter):
                 calc = etree.SubElement(wb, q("s", "calcPr"))
             calc.set("fullCalcOnLoad", "1")
             pkg.mark("xl/workbook.xml")
-            doc.note(f"Nilai cache {n} sel rumus dihapus; Excel menghitung ulang saat berkas dibuka.")
+            doc.note(f"Cache hasil hitung pada {n} sel rumus dihapus agar tidak menyisakan data lama; Excel akan menghitung ulang saat berkas dibuka.")
 
 
 def _cell_plain_text(c, sst_items) -> str | None:

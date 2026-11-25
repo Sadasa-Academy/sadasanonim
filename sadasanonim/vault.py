@@ -64,7 +64,7 @@ class Vault:
             "nonce": _b64(nonce),
             "berkas": self.files,
             "jumlah_entri": len(self.entries),
-            "status_hukum": "pseudonim — berkas hasil tetap Data Pribadi selama vault ini ada",
+            "status_hukum": "pseudonim (berkas hasil tetap Data Pribadi selama vault masih ada)",
         }
         hbytes = json.dumps(header, ensure_ascii=False, sort_keys=True).encode()
         payload = {
@@ -96,7 +96,7 @@ class Vault:
         try:
             plain = AESGCM(key).decrypt(_unb64(header["nonce"]), ct, hbytes)
         except InvalidTag as exc:
-            raise VaultError("Password salah atau vault telah diubah.") from exc
+            raise VaultError("Password salah atau berkas vault sudah rusak atau diubah.") from exc
         payload = json.loads(plain)
         entries = {e["pengganti"]: VaultEntry(e["pengganti"], e["asli"], e["kategori"]) for e in payload["entri"]}
         hk = payload.get("hmac_key")
@@ -110,7 +110,7 @@ def check_password(password: str) -> None:
     classes = sum(any(f(c) for c in password) for f in (str.islower, str.isupper, str.isdigit,
                                                           lambda c: not c.isalnum()))
     if classes < 2 and len(password) < 20:
-        raise VaultError("Password vault terlalu lemah: gunakan campuran huruf, angka, atau simbol (atau ≥ 20 karakter).")
+        raise VaultError("Password vault terlalu lemah. Gunakan kombinasi huruf, angka, atau simbol (atau panjang minimal 20 karakter).")
 
 
 def password_strength(password: str) -> int:
@@ -125,21 +125,21 @@ def password_strength(password: str) -> int:
 
 def _derive(password: str, salt: bytes, kdf: dict) -> bytes:
     if kdf.get("alg") != "argon2id":
-        raise VaultError(f"KDF tidak didukung: {kdf.get('alg')}")
+        raise VaultError(f"Algoritma KDF tidak didukung: {kdf.get('alg')}")
     return hash_secret_raw(password.encode(), salt, time_cost=int(kdf["time_cost"]), memory_cost=int(kdf["memory_cost"]),
                            parallelism=int(kdf["parallelism"]), hash_len=int(kdf.get("hash_len", 32)), type=Type.ID)
 
 
 def _split(data: bytes) -> tuple[dict, bytes, bytes]:
     if not data.startswith(MAGIC) or len(data) < len(MAGIC) + 4:
-        raise VaultError("Bukan berkas vault sadasanonim.")
+        raise VaultError("Berkas ini bukan vault sadasanonim (.snvault).")
     (hlen,) = struct.unpack(">I", data[len(MAGIC):len(MAGIC) + 4])
     start = len(MAGIC) + 4
     hbytes = data[start:start + hlen]
     try:
         header = json.loads(hbytes)
     except json.JSONDecodeError as exc:
-        raise VaultError("Header vault rusak.") from exc
+        raise VaultError("Header vault rusak dan tidak bisa dibaca.") from exc
     return header, hbytes, data[start + hlen:]
 
 

@@ -52,13 +52,13 @@ def convert_legacy(path: Path, workdir: Path | None = None) -> Path:
         raise UnsupportedFormat(f"{ext} bukan format lama yang dikenal.")
     soffice = find_soffice()
     if not soffice:
-        raise UnsupportedFormat("LibreOffice tidak ditemukan. Pasang LibreOffice atau simpan ulang berkas sebagai .docx/.xlsx.")
+        raise UnsupportedFormat("LibreOffice belum terpasang. Pasang LibreOffice dulu, atau simpan ulang berkas sebagai .docx/.xlsx.")
     out_dir = Path(workdir or tempfile.mkdtemp(prefix="sadasanonim-"))
     subprocess.run([soffice, "--headless", "--norestore", "--convert-to", target, "--outdir", str(out_dir), str(path)],
                    check=True, capture_output=True, timeout=300)
     out = out_dir / (Path(path).stem + "." + target)
     if not out.exists():
-        raise UnsupportedFormat("Konversi LibreOffice gagal.")
+        raise UnsupportedFormat("Konversi lewat LibreOffice gagal.")
     return out
 
 

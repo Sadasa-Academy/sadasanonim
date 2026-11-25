@@ -77,10 +77,10 @@ class SimpanPage(Page):
         self.suffix.textChanged.connect(lambda t: setattr(self.state.settings, "suffix", t or "_anon"))
         grid.addWidget(self.suffix, 1, 0)
         ov.addLayout(grid)
-        self.opt_meta = QCheckBox("Bersihkan metadata — penulis, perusahaan, komentar, revisi, properti kustom, thumbnail")
-        self.opt_img = QCheckBox("Ganti gambar tertanam dengan placeholder “GAMBAR DIHAPUS”")
-        self.opt_tc = QCheckBox("Terima tracked changes (teks yang dihapus tidak ikut terbawa)")
-        verify = QCheckBox("Verifier: pindai ulang hasil sebelum disimpan (selalu aktif)")
+        self.opt_meta = QCheckBox("Bersihkan metadata (penulis, perusahaan, komentar, revisi, properti kustom, thumbnail)")
+        self.opt_img = QCheckBox("Ganti gambar di dalam dokumen dengan placeholder “GAMBAR DIHAPUS”")
+        self.opt_tc = QCheckBox("Terapkan tracked changes agar teks yang sudah dihapus tidak ikut terbawa")
+        verify = QCheckBox("Verifikasi otomatis: pindai ulang berkas hasil setelah diproses (selalu aktif)")
         verify.setChecked(True)
         verify.setEnabled(False)
         for cb, attr in ((self.opt_meta, "scrub_metadata"), (self.opt_img, "remove_images"),
@@ -88,14 +88,14 @@ class SimpanPage(Page):
             cb.toggled.connect(lambda on, a=attr: self._opt(a, on))
             ov.addWidget(cb)
         ov.addWidget(verify)
-        ov.addWidget(label("Perubahan opsi pembersihan memerlukan pindai ulang (otomatis saat memproses).", "Muted"))
+        ov.addWidget(label("Jika opsi pembersihan diubah, berkas akan dipindai ulang otomatis saat diproses.", "Muted"))
         left.addWidget(out)
 
         vault, vv = card(14, 20)
         vh = QHBoxLayout()
         vt = QVBoxLayout()
         vt.addWidget(label("Vault pemulihan (.snvault)", "H2"))
-        vt.addWidget(label("Menyimpan tabel nilai asli ↔ pengganti, terenkripsi AES-256-GCM dengan kunci Argon2id.",
+        vt.addWidget(label("Menyimpan pemetaan nilai asli dan nilai samaran dengan enkripsi AES-256-GCM dan kunci Argon2id.",
                            "Muted", wrap=True))
         vh.addLayout(vt, 1)
         self.vault_switch = Switch(self.state.vault_enabled)
@@ -139,12 +139,12 @@ class SimpanPage(Page):
         sh.addWidget(self.strength_label)
         sh.addStretch(1)
         vb.addLayout(sh)
-        vb.addWidget(note("<b>Status hukum: pseudonim.</b> Selama vault ada, berkas hasil tetap tergolong Data Pribadi "
-                          "menurut UU PDP. Vault berisi data asli — simpan terpisah dari hasil dan kelola seperti data "
-                          "pribadi spesifik. Password tidak disimpan; bila lupa, vault tidak bisa dibuka.", "warn"))
+        vb.addWidget(note("<b>Status hukum: pseudonim.</b> Selama vault masih ada, berkas hasil tetap tergolong Data Pribadi "
+                          "menurut UU PDP. Karena vault berisi data asli, simpan di tempat terpisah dari berkas hasil dan jaga "
+                          "seketat data pribadi spesifik. Password tidak disimpan di mana pun; jika lupa, vault tidak bisa dibuka kembali.", "warn"))
         vv.addWidget(self.vault_box)
-        self.oneway = note("<b>Anonimisasi satu arah.</b> Tidak ada tabel pemetaan yang disimpan; nilai asli tidak dapat "
-                           "dipulihkan dari hasil.", "ok")
+        self.oneway = note("<b>Anonimisasi permanen (satu arah).</b> Tidak ada pemetaan nilai yang disimpan, sehingga data asli "
+                           "tidak bisa dikembalikan lagi.", "ok")
         vv.addWidget(self.oneway)
         left.addWidget(vault)
         left.addStretch(1)
@@ -200,7 +200,7 @@ class SimpanPage(Page):
         self._separation()
         cats = s.categories()
         rev = [c.nama for cid, c in cats.items() if cid not in s.disabled and s.is_reversible(cid)]
-        self.rev_label.setText("Dapat dipulihkan: " + (", ".join(rev) if rev else "tidak ada kategori reversible"))
+        self.rev_label.setText("Kategori yang bisa dipulihkan: " + (", ".join(rev) if rev else "tidak ada"))
         self._summary()
         self._strength()
 
@@ -221,10 +221,10 @@ class SimpanPage(Page):
                             spes += cats[f.category_id].spesifik
                             t = f.technique or sess.settings.technique_for(f.category_id)
                             tech[t] = tech.get(t, 0) + 1
-        rows = [("Berkas", str(len(ok))), ("Temuan akan diproses", f"{total:,}".replace(",", ".")),
+        rows = [("Berkas", str(len(ok))), ("Temuan yang diproses", f"{total:,}".replace(",", ".")),
                 ("Data spesifik", f"{spes:,}".replace(",", ".")),
                 ("Profil", " + ".join({"uu_pdp": "UU PDP", "iso27001": "ISO"}.get(p, p) for p in self.state.settings.profiles)),
-                ("Vault", "Ya (reversible)" if self.vault_switch.isChecked() else "Tidak")]
+                ("Vault", "Aktif (bisa dipulihkan)" if self.vault_switch.isChecked() else "Tidak aktif")]
         for i, (k, v) in enumerate(rows):
             self.summary_grid.addWidget(label(k, "Muted"), i, 0)
             val = label(v)
@@ -259,9 +259,9 @@ class SimpanPage(Page):
             QMessageBox.warning(
                 self, "sadasanonim",
                 f"Sistem tidak mengizinkan sadasanonim menulis ke folder “{d.name}”.\n\n"
-                "Ini terjadi bila jendela pemilih yang muncul bukan jendela Finder standar macOS. "
-                "Coba seret folder tujuan dari Finder ke kolom folder output, atau pilih folder lain. "
-                "Bila jendela pemilih tetap tidak bergaya Finder, tutup aplikasi lalu restart Mac.")
+                "Biasanya ini terjadi karena jendela pemilih tidak memakai dialog Finder bawaan macOS. "
+                "Coba seret folder tujuan langsung dari Finder ke kolom folder output, atau pilih folder lain. "
+                "Jika masalahnya berlanjut, tutup aplikasi lalu restart Mac.")
             return
         self.state.output_dir = d
         self.state._picked_out = True
@@ -288,7 +288,7 @@ class SimpanPage(Page):
             self.sep_label.setText("")
             return True
         same = bool(vp and od and (od.resolve() == vp.parent.resolve() or od.resolve() in vp.resolve().parents))
-        self.sep_label.setText("⚠ Vault berada di dalam folder output — sebaiknya dipisah (mis. USB terenkripsi)."
+        self.sep_label.setText("⚠ Vault berada di dalam folder output. Sebaiknya simpan di lokasi terpisah (misalnya USB terenkripsi)."
                                if same else "✓ Terpisah dari folder output")
         self.sep_label.setStyleSheet(f"color:{C['warn_ink'] if same else C['ok_ink']}; font-size:12px;")
         return not same
@@ -301,7 +301,7 @@ class SimpanPage(Page):
             b.setStyleSheet(f"background:{colors[min(score, 4) - 1] if i < score else C['n200']}; border-radius:3px;")
         text = {0: f"minimal {MIN_PASSWORD} karakter", 1: "Lemah", 2: "Cukup", 3: "Kuat", 4: "Sangat kuat"}[score]
         if pw and self.pw2.text() and self.pw2.text() != pw:
-            text += " · password tidak sama"
+            text += " · konfirmasi password belum cocok"
         self.strength_label.setText(text)
 
     # ── proses ──────────────────────────────────────────────────────────────
@@ -309,19 +309,19 @@ class SimpanPage(Page):
         st = self.state
         sess = st.session
         if not sess:
-            QMessageBox.information(self, "sadasanonim", "Pindai berkas terlebih dahulu.")
+            QMessageBox.information(self, "sadasanonim", "Pindai berkas dulu sebelum memproses.")
             return
         if not st.output_dir:
-            QMessageBox.information(self, "sadasanonim", "Pilih folder output.")
+            QMessageBox.information(self, "sadasanonim", "Pilih folder output dulu.")
             return
         pw = None
         if self.vault_switch.isChecked():
             if not st.vault_path:
-                QMessageBox.information(self, "sadasanonim", "Pilih lokasi vault.")
+                QMessageBox.information(self, "sadasanonim", "Pilih lokasi penyimpanan vault dulu.")
                 return
             pw = self.pw1.text()
             if pw != self.pw2.text():
-                QMessageBox.warning(self, "sadasanonim", "Password vault tidak sama.")
+                QMessageBox.warning(self, "sadasanonim", "Konfirmasi password vault tidak cocok. Periksa kembali kedua kolom password.")
                 return
             try:
                 check_password(pw)
@@ -329,14 +329,14 @@ class SimpanPage(Page):
                 QMessageBox.warning(self, "sadasanonim", str(exc))
                 return
             if not self._separation():
-                if QMessageBox.question(self, "sadasanonim", "Vault berada di dalam folder output. Tetap lanjutkan?") \
+                if QMessageBox.question(self, "sadasanonim", "Vault berada di dalam folder output, padahal sebaiknya dipisah. Tetap lanjutkan?") \
                         != QMessageBox.Yes:
                     return
         out_dir, vault = st.output_dir, (st.vault_path if pw else None)
         # cek izin sebelum memulai — pemrosesan berkas besar bisa makan beberapa menit
         if not access.can_write_dir(out_dir):
             QMessageBox.warning(self, "sadasanonim", access.permission_message(out_dir, writing=True)
-                                + " Untuk folder output, Anda juga bisa menyeret folder dari Finder ke kolomnya.")
+                                + " Anda juga bisa menyeret folder output langsung dari Finder ke kolomnya.")
             return
         if vault and not access.can_write_file(vault):
             QMessageBox.warning(self, "sadasanonim", access.permission_message(vault, writing=True))

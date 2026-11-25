@@ -137,7 +137,7 @@ kategori:
     dapat_dipulihkan: false
     detektor: [npwp]
     header: [npwp, no npwp, nomor npwp, tax id, nomor pokok wajib pajak]
-    catatan: Tambahan di luar 48 jenis — nomor identitas perpajakan individu.
+    catatan: Tambahan di luar 48 jenis, yaitu nomor identitas perpajakan individu.
 
   # ── Kontak ─────────────────────────────────────────────────────────────────
   - id: alamat_rumah
@@ -277,7 +277,7 @@ kategori:
     dapat_dipulihkan: false
     detektor: []
     header: [foto, photo, pas foto, foto profil, profile picture, selfie, foto ktp]
-    catatan: Gambar tertanam di DOCX/XLSX diganti placeholder bila opsi "hapus gambar" aktif.
+    catatan: Gambar di dalam dokumen DOCX/XLSX diganti placeholder jika opsi hapus gambar aktif.
 
   - id: video_individu
     nomor: 21
@@ -289,7 +289,7 @@ kategori:
     dapat_dipulihkan: false
     detektor: []
     header: [video, rekaman, cctv, rekaman cctv]
-    catatan: Berkas video tidak diproses di v1; tautan/nama berkas video di kolom terkait diredaksi.
+    catatan: Berkas video belum diproses; tautan atau nama berkas video di kolom terkait tetap diredaksi.
 
   # ── Pekerjaan ──────────────────────────────────────────────────────────────
   - id: riwayat_pekerjaan
@@ -599,7 +599,7 @@ kategori:
     dapat_dipulihkan: true
     detektor: []
     header: []
-    catatan: Dipakai untuk field manual — kolom berisi pengenal unik yang tidak cocok dengan kategori lain.
+    catatan: Dipakai untuk kolom manual yang berisi ID unik di luar kategori lain.
 
   # ── Data turunan ───────────────────────────────────────────────────────────
   - id: data_kombinasi
@@ -612,7 +612,7 @@ kategori:
     dapat_dipulihkan: false
     detektor: []
     header: []
-    catatan: Dinilai lewat analisis kombinasi kolom (quasi-identifier / k-anonymity) — direncanakan untuk v2.
+    catatan: Dinilai lewat analisis kombinasi kolom (quasi-identifier / k-anonymity), direncanakan untuk rilis berikutnya.
 
   - id: data_profiling
     nomor: 47
@@ -636,5 +636,5 @@ kategori:
     detektor: []
     header: [pseudonim, pseudonym, hashed id, id hash, token pelanggan]
     catatan: >-
-      Hasil pseudonimisasi tetap Data Pribadi selama pengaitan kembali masih dimungkinkan (mis. vault
+      Hasil pseudonimisasi tetap tergolong Data Pribadi selama data masih bisa dikaitkan kembali (misalnya vault
       sadasanonim masih ada). Laporan audit menandai status ini.

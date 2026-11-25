@@ -58,7 +58,7 @@ class DocxAdapter(Adapter):
         doc._pkg = pkg  # type: ignore[attr-defined]
         self._load(pkg, doc, prefix="")
         if Path(path).suffix.lower() == ".docm" or pkg.has("word/vbaProject.bin"):
-            doc.note("Dokumen berisi makro (VBA). Kode makro tidak dipindai — tinjau manual sebelum dibagikan.")
+            doc.note("Dokumen ini berisi makro VBA. Kode makro tidak dipindai, jadi periksa manual sebelum dibagikan.")
         return doc
 
     def open_bytes(self, data: bytes, name: str, prefix: str, id_prefix: str = "") -> Document:
@@ -99,7 +99,7 @@ class DocxAdapter(Adapter):
             done, skipped = replace_images(pkg, r"word/media/.+")
             doc.images_replaced += done
             if skipped:
-                doc.note(f"{skipped} gambar berformat vektor (EMF/WMF/SVG) tidak diganti — tinjau manual.")
+                doc.note(f"{skipped} gambar vektor (EMF/WMF/SVG) tidak diganti otomatis; periksa manual.")
         self._embeddings(pkg, doc, prefix)
 
     def _paragraphs(self, pkg: Package, part: str, doc: Document, prefix: str) -> None:
@@ -173,7 +173,7 @@ class DocxAdapter(Adapter):
                                        prefix=f"{prefix}Objek tertanam {posixpath.basename(name)} › ",
                                        id_prefix=f"{doc.id_prefix}e{i + 1}/")
             except Exception:
-                doc.note("Objek tertanam tidak dapat dibuka dan tidak dipindai — tinjau manual.")
+                doc.note("Objek tertanam gagal dibuka sehingga tidak dipindai; periksa manual.")
                 continue
             doc.images_replaced += nested.images_replaced
             doc.nested.append((name, ad, nested))

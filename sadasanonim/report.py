@@ -119,7 +119,7 @@ def render_html(r: dict) -> str:
     inv_rows = ""
     for f in r["berkas"]:
         for x in f.get("inventaris_field") or []:
-            warn = " <span class='b spes'>berpotensi pengenal</span>" if x["berpotensi_pengenal"] else ""
+            warn = " <span class='b spes'>mirip ID unik</span>" if x["berpotensi_pengenal"] else ""
             kat = cats.get(x["kategori"], {}).get("nama", x["kategori"] or "—") if x["kategori"] else "—"
             inv_rows += (f"<tr><td>{_e(f['berkas_asli'])}</td><td>{_e(x['field'])}{warn}</td><td>{_e(kat)}</td>"
                          f"<td>{_e(x['aksi'])}{(' · ' + _e(x['teknik'])) if x['teknik'] else ''}</td>"
@@ -161,18 +161,18 @@ ul{{padding-left:20px}} footer{{margin-top:40px;color:var(--muted);font-size:12p
 <h2>Temuan per kategori</h2>
 <table><thead><tr><th>Kategori</th><th>Kelompok</th><th>Klasifikasi</th><th>Teknik</th><th>Jumlah</th></tr></thead><tbody>{rows_cat or '<tr><td colspan=5>Tidak ada temuan.</td></tr>'}</tbody></table>
 <h2>Berkas & integritas</h2>
-<table><thead><tr><th>Asli</th><th>Hasil</th><th>Temuan</th><th>Sisa</th><th>SHA-256 asli</th><th>SHA-256 hasil</th><th>Galat</th></tr></thead><tbody>{rows_file}</tbody></table>
-{('<h2>Inventaris field</h2><table><thead><tr><th>Berkas</th><th>Field</th><th>Kategori</th><th>Aksi</th><th>Sumber</th><th>Diproses</th><th>Unik</th></tr></thead><tbody>' + inv_rows + '</tbody></table>') if inv_rows else ''}
+<table><thead><tr><th>Asli</th><th>Hasil</th><th>Temuan</th><th>Sisa</th><th>SHA-256 asli</th><th>SHA-256 hasil</th><th>Kendala</th></tr></thead><tbody>{rows_file}</tbody></table>
+{('<h2>Inventaris kolom</h2><table><thead><tr><th>Berkas</th><th>Kolom</th><th>Kategori</th><th>Aksi</th><th>Sumber</th><th>Diproses</th><th>Unik</th></tr></thead><tbody>' + inv_rows + '</tbody></table>') if inv_rows else ''}
 {('<h2>Sisa temuan (perlu ditinjau)</h2><ul>' + residual + '</ul>') if residual else ''}
 {('<h2>Catatan</h2><div class="note"><ul>' + notes + '</ul></div>') if notes else ''}
-<h2>Kontrol keamanan</h2>
+<h2>Pemeriksaan keamanan</h2>
 <table><tbody>
-<tr><td>Self-test jaringan</td><td><b>{_e(st['hasil'])}</b> — diblokir oleh {_e(st['diblokir_oleh'] or '—')}</td></tr>
+<tr><td>Uji isolasi jaringan</td><td><b>{_e(st['hasil'])}</b> (diblokir oleh {_e(st['diblokir_oleh'] or '-')})</td></tr>
 <tr><td>Kill switch jaringan</td><td>{'Aktif' if r['keamanan']['kill_switch_jaringan'] else 'Tidak aktif'}</td></tr>
 <tr><td>Upaya koneksi diblokir</td><td>{len(r['keamanan']['upaya_koneksi_diblokir'])}</td></tr>
 <tr><td>Data spesifik yang dibuka kuncinya</td><td>{_e(', '.join(s['spesifik_dibuka_kuncinya']) or 'Tidak ada')}</td></tr>
 </tbody></table>
-<footer>Dibuat {_e(r['dibuat'])} oleh {_e(r['lingkungan']['aplikasi'])} di {_e(r['lingkungan']['os'])}. Laporan ini tidak memuat nilai data pribadi.</footer>
+<footer>Dibuat {_e(r['dibuat'])} dengan {_e(r['lingkungan']['aplikasi'])} di {_e(r['lingkungan']['os'])}. Laporan ini tidak memuat isi data pribadi.</footer>
 </main></body></html>"""
 
 

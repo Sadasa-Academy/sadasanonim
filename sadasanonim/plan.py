@@ -64,9 +64,9 @@ class FieldRule:
     def validate(self, settings: Settings, key: str) -> None:
         cats = settings.categories()
         if self.category and self.category not in cats:
-            raise PlanError(f"Field '{key}': kategori '{self.category}' tidak ada di profil terpilih.")
+            raise PlanError(f"Kolom '{key}': kategori '{self.category}' tidak ada di profil yang aktif.")
         if self.technique and self.technique not in TEKNIK:
-            raise PlanError(f"Field '{key}': teknik '{self.technique}' tidak dikenal.")
+            raise PlanError(f"Kolom '{key}': teknik '{self.technique}' tidak dikenal.")
 
 
 @dataclass
@@ -82,7 +82,7 @@ class ValuePattern:
             try:
                 self._rx = re.compile(self.regex)
             except re.error as exc:
-                raise PlanError(f"Pola nilai tidak valid: {self.regex} ({exc})") from exc
+                raise PlanError(f"Regex pola nilai tidak valid: {self.regex} ({exc})") from exc
         return self._rx
 
 
@@ -133,13 +133,13 @@ class Plan:
         cats = settings.categories()
         for cid, t in self.free_text.items():
             if cid not in cats:
-                raise PlanError(f"Teks bebas: kategori '{cid}' tidak ada di profil terpilih.")
+                raise PlanError(f"Teks bebas: kategori '{cid}' tidak ada di profil yang aktif.")
             if t not in TEKNIK:
                 raise PlanError(f"Teks bebas: teknik '{t}' tidak dikenal.")
         for p in self.patterns:
             p.rx  # noqa: B018 — kompilasi untuk validasi
             if p.category not in cats:
-                raise PlanError(f"Pola nilai: kategori '{p.category}' tidak ada di profil terpilih.")
+                raise PlanError(f"Pola nilai: kategori '{p.category}' tidak ada di profil yang aktif.")
 
     def copy(self) -> "Plan":
         return Plan(self.name, {k: FieldRule(**v.__dict__) for k, v in self.fields.items()}, dict(self.free_text),
@@ -195,7 +195,7 @@ def parse_cli_field(spec: str) -> tuple[str, FieldRule]:
     """'Nomor SID=pengenal_investor' atau 'Kode Broker=pengenal_lain:masking'."""
     name, sep, rest = spec.rpartition("=")
     if not sep or not name.strip():
-        raise PlanError(f"Format --kolom harus 'Nama Kolom=kategori[:teknik]', didapat: {spec}")
+        raise PlanError(f"Format --kolom harus 'Nama Kolom=kategori[:teknik]', bukan: {spec}")
     cat, _, tech = rest.partition(":")
     return name.strip(), FieldRule(category=cat.strip() or None, technique=tech.strip() or None)
 
@@ -236,7 +236,7 @@ def find_template(signature: Optional[str]) -> Optional[Plan]:
 
 def save_template(plan: Plan, name: str) -> Path:
     if not plan.signature:
-        raise PlanError("Templat hanya untuk berkas tabular dengan header kolom yang jelas.")
+        raise PlanError("Templat hanya berlaku untuk berkas tabel yang punya header kolom jelas.")
     plan = plan.copy()
     plan.name = name
     slug = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-") or "templat"

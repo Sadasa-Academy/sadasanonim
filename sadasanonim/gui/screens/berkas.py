@@ -55,11 +55,11 @@ class DropZone(QFrame):
         circle.setStyleSheet(f"background:{C['red']}; border-radius:28px;")
         circle.setPixmap(icon("upload", C["white"], 26).pixmap(26, 26))
         v.addWidget(circle, 0, Qt.AlignHCenter)
-        t = label("Tarik & lepas berkas atau folder di sini")
+        t = label("Seret dan lepas berkas atau folder ke sini")
         t.setStyleSheet(f"font-size:17px; font-weight:700; color:{C['strong']};")
         v.addWidget(t, 0, Qt.AlignHCenter)
         v.addWidget(label("DOCX · XLSX · CSV · TSV · TXT · MD · JSON", "MonoLabel"), 0, Qt.AlignHCenter)
-        sub = label("Format .doc/.xls lama dikonversi lewat LibreOffice bila terpasang", "Muted")
+        sub = label("Format lama (.doc, .xls, .rtf, .odt, .ods) dikonversi otomatis lewat LibreOffice jika terpasang", "Muted")
         v.addWidget(sub, 0, Qt.AlignHCenter)
         h = QHBoxLayout()
         h.setAlignment(Qt.AlignCenter)
@@ -93,8 +93,8 @@ class BerkasPage(Page):
         super().__init__(win)
         top = QHBoxLayout()
         top.addWidget(heading("Langkah 01 dari 05", "Pilih berkas",
-                              "Sugeng rawuh. Berkas asli tidak pernah ditimpa — hasil disimpan sebagai salinan baru "
-                              "berakhiran _anon. Semua diproses di perangkat ini."), 1)
+                              "Sugeng rawuh. Berkas asli tidak pernah ditimpa; hasil selalu disimpan sebagai salinan baru "
+                              "berakhiran _anon. Semua diproses lokal di perangkat ini."), 1)
         clear = button("Kosongkan antrean")
         clear.clicked.connect(self.state.clear_files)
         top.addWidget(clear, 0, Qt.AlignBottom)
@@ -153,11 +153,11 @@ class BerkasPage(Page):
             return
         QMessageBox.warning(
             self, "sadasanonim",
-            f"{len(bad)} berkas/folder terpilih tidak dapat dibaca karena sistem menolak aksesnya "
+            f"{len(bad)} berkas atau folder tidak bisa dibaca karena aksesnya ditolak sistem "
             f"(mis. “{bad[0].name}”).\n\n"
-            "Ini terjadi bila jendela pemilih berkas yang muncul bukan jendela Finder standar macOS. "
-            "Solusi cepat: seret berkas langsung dari Finder ke kotak di atas. "
-            "Bila jendela pemilih tetap tidak bergaya Finder, tutup aplikasi lalu restart Mac.")
+            "Biasanya ini terjadi karena jendela pemilih berkas tidak memakai dialog Finder bawaan macOS. "
+            "Sebagai solusi cepat, seret berkas langsung dari Finder ke kotak di atas. "
+            "Jika jendela pemilih masih bermasalah, tutup aplikasi lalu restart Mac.")
 
     def refresh(self) -> None:
         files = self.state.files
@@ -180,7 +180,7 @@ class BerkasPage(Page):
             self.table.setItem(r, 2, QTableWidgetItem(human_size(size)))
             if not access.can_read(p):
                 badge = Badge("Tidak ada izin", "spes")
-                name.setToolTip(f"{p}\nSistem menolak akses baca. Seret berkas ini dari Finder untuk memberi izin.")
+                name.setToolTip(f"{p}\nAkses baca ditolak sistem. Seret berkas ini langsung dari Finder untuk memberi izin.")
             elif ext in LEGACY and not soffice:
                 badge = Badge("Perlu LibreOffice", "warn")
             else:
@@ -201,5 +201,5 @@ class BerkasPage(Page):
             self.table.setRowHeight(r, 40)
         self.count.setText(f"Antrean ({len(files)})")
         self.summary.setText(f"{ready} berkas siap diproses · {human_size(total)} · semua diproses lokal di perangkat ini"
-                             if files else "Belum ada berkas.")
+                             if files else "Belum ada berkas dipilih.")
         self.next_btn.setEnabled(ready > 0)

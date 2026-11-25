@@ -54,8 +54,8 @@ def _password(confirm: bool) -> str:
     if not confirm:
         return getpass.getpass("Password vault: ")
     from .vault import MIN_PASSWORD, VaultError, check_password
-    print(f"Password vault: minimal {MIN_PASSWORD} karakter, campuran huruf besar/kecil, angka, atau simbol "
-          "(atau ≥ 20 karakter). Password tidak disimpan — jika lupa, vault tidak bisa dibuka.", file=sys.stderr)
+    print(f"Password vault minimal {MIN_PASSWORD} karakter dengan kombinasi huruf besar/kecil, angka, atau simbol "
+          "(atau minimal 20 karakter). Password tidak disimpan; jika lupa, vault tidak bisa dibuka.", file=sys.stderr)
     for _ in range(3):
         pw = getpass.getpass("Password vault: ")
         try:
@@ -64,10 +64,10 @@ def _password(confirm: bool) -> str:
             print(f"  {exc}", file=sys.stderr)
             continue
         if getpass.getpass("Ulangi password: ") != pw:
-            print("  Password tidak sama.", file=sys.stderr)
+            print("  Konfirmasi password tidak cocok.", file=sys.stderr)
             continue
         return pw
-    raise SystemExit("Dibatalkan: password vault tidak memenuhi syarat.")
+    raise SystemExit("Dibatalkan: password vault belum memenuhi syarat.")
 
 
 def _plan(args, settings):
@@ -91,7 +91,7 @@ def _plan(args, settings):
 def print_inventory(sess, r, cats, detail: bool = False) -> None:
     print(f"\n● {r.source.name}")
     if r.error:
-        print(f"  galat: {r.error}")
+        print(f"  gagal: {r.error}")
         return
     if r.template_applied:
         print(f"  templat diterapkan: {r.template_applied}")
@@ -106,7 +106,7 @@ def print_inventory(sess, r, cats, detail: bool = False) -> None:
                   f"{st.unique_ratio * 100:4.0f}%  {', '.join(st.samples[:2])}")
         warn = [n for n, st in r.fields.items() if st.potential_identifier]
         if warn:
-            print("\n  ⚠ Kolom berikut tampak seperti pengenal unik tetapi tidak dianonimkan:")
+            print("\n  ⚠ Kolom berikut terlihat seperti ID unik, tetapi belum disamarkan:")
             for n in warn:
                 print(f'     {n}  →  tambahkan: --kolom "{n}=pengenal_lain"')
     if r.free_detected:
@@ -137,7 +137,7 @@ def cmd_pindai(args) -> int:
             print("--tulis-rencana memerlukan tepat satu berkas.", file=sys.stderr)
             return 1
         sess.effective_plan(ok[0]).save(Path(args.tulis_rencana))
-        print(f"\nRencana ditulis ke {args.tulis_rencana}. Edit lalu jalankan: anonimkan … --rencana {args.tulis_rencana}")
+        print(f"\nRencana disimpan ke {args.tulis_rencana}. Edit seperlunya, lalu jalankan: sadasanonim anonimkan ... --rencana {args.tulis_rencana}")
     if args.simpan_templat:
         from .plan import save_template
         ok = [r for r in sess.results if r.doc and not r.error]
@@ -157,7 +157,7 @@ def cmd_anonimkan(args) -> int:
         check_password(vault_pw)
         vp, od = Path(args.vault).resolve(), Path(args.output).resolve()
         if od == vp.parent or od in vp.parents:
-            print("Peringatan: vault sebaiknya disimpan di lokasi terpisah dari folder output.", file=sys.stderr)
+            print("Peringatan: sebaiknya simpan vault di folder terpisah dari folder output.", file=sys.stderr)
 
     def prog(msg, frac):
         if not args.diam:
@@ -169,8 +169,8 @@ def cmd_anonimkan(args) -> int:
             print(f"Templat '{r.template_applied}' diterapkan ke {r.source.name}.", file=sys.stderr)
         warn = [n for n, st in r.fields.items() if st.potential_identifier]
         if warn:
-            print(f"Peringatan: {r.source.name} — kolom berpotensi pengenal tidak dianonimkan: {', '.join(warn)}. "
-                  "Gunakan --kolom bila perlu.", file=sys.stderr)
+            print(f"Peringatan: {r.source.name} punya kolom mirip ID unik yang belum disamarkan: {', '.join(warn)}. "
+                  "Tambahkan --kolom jika perlu.", file=sys.stderr)
     sess.apply(Path(args.output), Path(args.vault) if args.vault else None, vault_pw, verify=not args.tanpa_verifikasi)
     summ = sess.summary()
     rep = report.build(sess)
@@ -181,14 +181,14 @@ def cmd_anonimkan(args) -> int:
         report.write_json(rep, out / "laporan_audit.json")
     report.audit("anonimisasi", berkas=summ["berkas"], berhasil=summ["berhasil"], temuan=summ["temuan_diproses"],
                  spesifik=summ["data_spesifik"], vault=summ["vault"], profil=summ["profil"])
-    print(f"\n{summ['berhasil']}/{summ['berkas']} berkas dianonimkan · {summ['temuan_diproses']} temuan "
+    print(f"\n{summ['berhasil']}/{summ['berkas']} berkas selesai disamarkan · {summ['temuan_diproses']} temuan "
           f"({summ['data_spesifik']} spesifik) · sisa setelah verifikasi: {summ['sisa_setelah_verifikasi']}")
     print(f"Status hukum: {summ['status_hukum']}")
     for r in sess.results:
         if r.error:
-            print(f"  gagal: {r.source.name} — {r.error}")
+            print(f"  gagal: {r.source.name} ({r.error})")
         elif r.residual:
-            print(f"  perlu ditinjau: {r.output.name} — {len(r.residual)} sisa temuan")
+            print(f"  perlu diperiksa: {r.output.name} ({len(r.residual)} sisa temuan)")
     return 0 if summ["gagal"] == 0 else 2
 
 
@@ -200,11 +200,11 @@ def cmd_pulihkan(args) -> int:
     cats = set(c.strip() for c in args.kategori.split(",")) if args.kategori else None
     res = restore(Path(args.berkas), v, Path(args.output), cats)
     if res.hash_match is False:
-        print("Peringatan: berkas telah berubah sejak dianonimkan (hash tidak cocok dengan vault).", file=sys.stderr)
+        print("Peringatan: isi berkas sudah berubah sejak disamarkan (hash tidak cocok dengan vault).", file=sys.stderr)
     total = sum(res.restored.values())
     report.audit("pemulihan", berkas=Path(args.berkas).name, nilai_dipulihkan=total, kategori=sorted(res.restored),
                  hash_cocok=res.hash_match)
-    print(f"{total} nilai dipulihkan → {res.output}")
+    print(f"{total} nilai berhasil dipulihkan ke {res.output}")
     return 0
 
 
@@ -236,60 +236,60 @@ def cmd_format(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="sadasanonim", description="Anonimisasi dokumen berbasis UU PDP & ISO/IEC 27001 (offline).")
+    p = argparse.ArgumentParser(prog="sadasanonim", description="Menyamarkan data pribadi di dokumen kerja sesuai UU PDP dan ISO/IEC 27001 (offline).")
     p.add_argument("--versi", action="version", version=f"sadasanonim {__version__}")
     sub = p.add_subparsers(dest="perintah", required=True)
 
     def common(sp):
-        sp.add_argument("--profil", help="Daftar profil dipisah koma, mis. uu_pdp,iso27001 (default keduanya)")
+        sp.add_argument("--profil", help="Daftar profil dipisah koma, misalnya uu_pdp,iso27001 (bawaan: keduanya)")
         sp.add_argument("--preset", help="Berkas preset YAML")
-        sp.add_argument("--ambang", type=float, help="Ambang confidence 0–1 (default 0,60)")
-        sp.add_argument("--kata-kunci", action="append", dest="kata_kunci", help="Kata kunci rahasia (boleh berulang)")
-        sp.add_argument("--whitelist", action="append", help="Teks yang tidak dianonimkan (boleh berulang)")
-        sp.add_argument("--nonaktif", help="id kategori yang dimatikan, dipisah koma")
+        sp.add_argument("--ambang", type=float, help="Ambang confidence 0 sampai 1 (bawaan: 0,60)")
+        sp.add_argument("--kata-kunci", action="append", dest="kata_kunci", help="Kata kunci rahasia yang ikut disamarkan (boleh diulang)")
+        sp.add_argument("--whitelist", action="append", help="Teks yang dibiarkan tanpa disamarkan (boleh diulang)")
+        sp.add_argument("--nonaktif", help="ID kategori yang dinonaktifkan, dipisah koma")
 
     def fields(sp):
-        sp.add_argument("--rencana", help="Berkas rencana YAML (field mana dianonimkan, sebagai apa)")
-        sp.add_argument("--kolom", action="append", help='Field manual: "Nama Kolom=kategori[:teknik]" (boleh berulang)')
-        sp.add_argument("--abaikan-kolom", action="append", dest="abaikan_kolom", help="Kolom yang dibiarkan (boleh berulang)")
-        sp.add_argument("--tanpa-templat", action="store_true", help="Jangan terapkan templat tersimpan otomatis")
+        sp.add_argument("--rencana", help="Berkas rencana YAML berisi aturan per kolom")
+        sp.add_argument("--kolom", action="append", help='Aturan kolom manual: "Nama Kolom=kategori[:teknik]" (boleh diulang)')
+        sp.add_argument("--abaikan-kolom", action="append", dest="abaikan_kolom", help="Kolom yang dibiarkan tanpa disamarkan (boleh diulang)")
+        sp.add_argument("--tanpa-templat", action="store_true", help="Jangan pakai templat tersimpan secara otomatis")
 
-    sp = sub.add_parser("pindai", help="Pindai berkas: inventaris field & temuan (tersamar)")
+    sp = sub.add_parser("pindai", help="Pindai berkas dan tampilkan inventaris kolom serta temuan (nilai tersamar)")
     sp.add_argument("berkas", nargs="+")
     sp.add_argument("--detail", action="store_true", help="Tampilkan rincian setiap temuan")
-    sp.add_argument("--tulis-rencana", dest="tulis_rencana", help="Tulis rencana YAML yang bisa diedit")
-    sp.add_argument("--simpan-templat", dest="simpan_templat", help="Simpan rencana sebagai templat bernama")
+    sp.add_argument("--tulis-rencana", dest="tulis_rencana", help="Simpan hasil pemindaian ke berkas rencana YAML")
+    sp.add_argument("--simpan-templat", dest="simpan_templat", help="Simpan susunan kolom sebagai templat")
     common(sp)
     fields(sp)
     sp.set_defaults(fn=cmd_pindai)
 
-    sp = sub.add_parser("anonimkan", help="Anonimkan berkas ke folder output")
+    sp = sub.add_parser("anonimkan", help="Samarkan data pribadi dan simpan hasilnya ke folder output")
     sp.add_argument("berkas", nargs="+")
     sp.add_argument("-o", "--output", required=True, help="Folder output")
-    sp.add_argument("--vault", help="Simpan vault pemulihan (.snvault) di path ini")
+    sp.add_argument("--vault", help="Simpan vault pemulihan (.snvault) di lokasi ini")
     sp.add_argument("--laporan", choices=["html", "json", "keduanya", "tidak"], default="html")
-    sp.add_argument("--teknik", action="append", help="Ubah teknik: kategori=teknik (mis. nama_lengkap=sintetis)")
+    sp.add_argument("--teknik", action="append", help="Ubah teknik penyamaran: kategori=teknik (misalnya nama_lengkap=sintetis)")
     sp.add_argument("--tanpa-hapus-gambar", action="store_true")
     sp.add_argument("--tanpa-bersihkan-metadata", action="store_true")
     sp.add_argument("--tanpa-verifikasi", action="store_true")
-    sp.add_argument("--diam", action="store_true", help="Tanpa progres")
+    sp.add_argument("--diam", action="store_true", help="Jangan tampilkan progres")
     common(sp)
     fields(sp)
     sp.set_defaults(fn=cmd_anonimkan)
 
-    sp = sub.add_parser("pulihkan", help="Pulihkan nilai asli dari vault ke berkas baru")
+    sp = sub.add_parser("pulihkan", help="Pulihkan data asli dari vault ke berkas baru")
     sp.add_argument("berkas")
     sp.add_argument("--vault", required=True)
     sp.add_argument("-o", "--output", required=True)
-    sp.add_argument("--kategori", help="Hanya kategori ini (dipisah koma)")
+    sp.add_argument("--kategori", help="Pulihkan hanya kategori tertentu (dipisah koma)")
     sp.set_defaults(fn=cmd_pulihkan)
 
-    sp = sub.add_parser("profil", help="Tampilkan kategori profil")
+    sp = sub.add_parser("profil", help="Tampilkan daftar kategori dari profil aktif")
     common(sp)
     sp.set_defaults(fn=cmd_profil)
 
-    sub.add_parser("uji-jaringan", help="Self-test: pastikan koneksi jaringan diblokir").set_defaults(fn=cmd_uji_jaringan)
-    sub.add_parser("format", help="Daftar format yang didukung").set_defaults(fn=cmd_format)
+    sub.add_parser("uji-jaringan", help="Uji isolasi jaringan untuk memastikan koneksi diblokir").set_defaults(fn=cmd_uji_jaringan)
+    sub.add_parser("format", help="Tampilkan daftar format berkas yang didukung").set_defaults(fn=cmd_format)
     return p
 
 

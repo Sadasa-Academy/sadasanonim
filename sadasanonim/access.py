@@ -74,8 +74,8 @@ def is_permission_error(exc: BaseException) -> bool:
 def permission_message(path: str | os.PathLike | None, writing: bool = False) -> str:
     name = Path(path).name if path else "lokasi ini"
     act = "menulis ke" if writing else "membaca"
-    return (f"Sistem operasi tidak mengizinkan sadasanonim {act} “{name}”. "
-            "Pilih ulang lewat tombol (dialog sistem) atau seret dari Finder, lalu coba lagi.")
+    return (f"Sistem operasi menolak akses untuk {act} “{name}”. "
+            "Pilih ulang lewat dialog sistem atau seret langsung dari Finder, lalu coba lagi.")
 
 
 __all__ = ["can_read", "can_write_dir", "can_write_file", "is_permission_error", "permission_message"]

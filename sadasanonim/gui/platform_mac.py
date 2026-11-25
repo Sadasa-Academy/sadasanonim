@@ -111,26 +111,26 @@ def layers() -> list[Layer]:
     if IS_MAC:
         sb = sandboxed()
         out.append(Layer("sandbox", "App Sandbox tanpa izin jaringan",
-                         "Ditegakkan oleh macOS; tanpa entitlement network.client/server",
-                         "Aktif" if sb else "Tidak aktif (berjalan dari source)", True if sb else None))
+                         "Dikunci oleh macOS tanpa entitlement network.client maupun network.server",
+                         "Aktif" if sb else "Tidak aktif (dijalankan dari source)", True if sb else None))
     else:
         out.append(Layer("sandbox", "Sandbox sistem operasi", "macOS App Sandbox / Flatpak (v0.3)", "Tidak tersedia", None))
     ks = network.is_enabled()
-    out.append(Layer("killswitch", "Kill switch socket internal", "Lapisan cadangan bila library mencoba koneksi",
+    out.append(Layer("killswitch", "Kill switch socket internal", "Memblokir koneksi TCP/UDP jika ada library yang mencoba terhubung",
                      "Aktif" if ks else "Tidak aktif", ks))
     fw = firewall_enabled()
     out.append(Layer("firewall", "Firewall sistem", "Memblokir koneksi masuk",
-                     {True: "Menyala", False: "Mati", None: "Tidak diketahui"}[fw], fw,
+                     {True: "Aktif", False: "Mati", None: "Tidak diketahui"}[fw], fw,
                      "Buka Pengaturan Firewall" if IS_MAC else None))
     ab = app_blocked()
-    out.append(Layer("registered", "sadasanonim terdaftar & incoming diblokir",
-                     "Lewat socketfilterfw · memerlukan password admin",
+    out.append(Layer("registered", "sadasanonim diblokir di firewall",
+                     "Diatur lewat socketfilterfw (butuh password admin)",
                      {True: "Ya", False: "Belum", None: "Tidak diketahui"}[ab], ab, "Daftarkan" if IS_MAC else None))
     st = stealth_enabled()
-    out.append(Layer("stealth", "Stealth mode", "Tidak merespons ping dan probe",
-                     {True: "Menyala", False: "Mati", None: "Tidak diketahui"}[st], st,
+    out.append(Layer("stealth", "Stealth mode", "Tidak merespons ping maupun pemindaian port",
+                     {True: "Aktif", False: "Mati", None: "Tidak diketahui"}[st], st,
                      "Buka Pengaturan Firewall" if IS_MAC else None))
     ob = outbound_firewall()
-    out.append(Layer("outbound", "Firewall keluar (LuLu / Little Snitch)", "Aturan blokir keluar khusus aplikasi ini",
+    out.append(Layer("outbound", "Firewall keluar (LuLu / Little Snitch)", "Memantau dan memblokir koneksi keluar per aplikasi",
                      ob or "Tidak terdeteksi", True if ob else False, "Panduan LuLu"))
     return out

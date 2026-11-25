@@ -44,7 +44,7 @@ LOG = BlockLog()
 
 def _blocked(op: str, target) -> None:
     LOG.record(op, str(target)[:120])
-    raise NetworkBlocked("Akses jaringan diblokir oleh sadasanonim (kill switch).")
+    raise NetworkBlocked("Akses jaringan diblokir oleh kill switch sadasanonim.")
 
 
 def enable() -> None:
@@ -112,7 +112,7 @@ def self_test() -> dict:
     s.settimeout(1.0)
     try:
         s.connect(("192.0.2.1", 9))
-        result, by = "GAGAL — koneksi berhasil dibuat", None
+        result, by = "GAGAL: koneksi masih bisa dibuat", None
     except NetworkBlocked:
         result, by = "LULUS", "kill switch sadasanonim"
     except PermissionError:

@@ -71,7 +71,7 @@ class JaringanPage(Page):
         head = QWidget()
         hl = QHBoxLayout(head)
         hl.setContentsMargins(18, 14, 18, 10)
-        hl.addWidget(label("Lapisan perlindungan", "H2"))
+        hl.addWidget(label("Lapisan keamanan", "H2"))
         refresh = button("Periksa ulang")
         refresh.clicked.connect(self.refresh)
         hl.addStretch(1)
@@ -88,11 +88,11 @@ class JaringanPage(Page):
         bv.addWidget(label("UPAYA KONEKSI DIBLOKIR", "MonoLabel"))
         self.attempts = label("0", "Kpi")
         bv.addWidget(self.attempts)
-        bv.addWidget(label("sejak aplikasi dibuka · dicatat dengan nama host dan modul pemanggil, tanpa data pribadi",
+        bv.addWidget(label("Sejak aplikasi dibuka. Hanya mencatat alamat tujuan dan modul pemanggil, tanpa data pribadi.",
                            "Muted", wrap=True))
         side.addWidget(bc)
         pc, pv = card(8, 18)
-        pv.addWidget(label("Bukti kontrol", "H2"))
+        pv.addWidget(label("Bukti audit", "H2"))
         pv.addWidget(label("Hasil self-test dan status kill switch disertakan otomatis di setiap laporan audit.",
                            "Muted", wrap=True))
         bb = QHBoxLayout()
@@ -101,7 +101,7 @@ class JaringanPage(Page):
         bb.addStretch(1)
         pv.addLayout(bb)
         side.addWidget(pc)
-        side.addWidget(note("Firewall bawaan macOS hanya memblokir koneksi <b>masuk</b>. Untuk aturan keluar per aplikasi, "
+        side.addWidget(note("Firewall bawaan macOS hanya memblokir koneksi <b>masuk</b>. Untuk memblokir koneksi keluar per aplikasi, "
                             "gunakan LuLu (gratis, open source) atau Little Snitch.", "warn"))
         side.addStretch(1)
         sw = QWidget()
@@ -143,11 +143,11 @@ class JaringanPage(Page):
             self.rows.addWidget(row)
         ks = network.is_enabled()
         sb = platform_mac.sandboxed()
-        self.hero_title.setText("Offline terkunci" if ks else "Perlu perhatian")
+        self.hero_title.setText("Mode offline terkunci" if ks else "Perlu perhatian")
         self.hero_sub.setText(("Diblokir oleh macOS (App Sandbox) dan kill switch internal." if sb else
                                "Kill switch internal memblokir semua koneksi TCP/UDP dari aplikasi ini. "
-                               "Saat dijalankan sebagai .app, App Sandbox menambah perlindungan di level sistem operasi.")
-                              if ks else "Kill switch tidak aktif (variabel SADASANONIM_ALLOW_NETWORK=1).")
+                               "Saat dijalankan sebagai .app, App Sandbox menambah lapisan keamanan di level sistem operasi.")
+                              if ks else "Kill switch dimatikan lewat variabel lingkungan SADASANONIM_ALLOW_NETWORK=1.")
         self.attempts.setText(str(len(network.LOG.attempts)))
 
     def act(self, key: str):
@@ -173,8 +173,8 @@ class NerPage(Page):
     def __init__(self, win):
         super().__init__(win)
         self.body.addWidget(heading("Alat · opsional", "Model NER",
-                                    "Meningkatkan deteksi nama orang, lokasi, dan organisasi di teks bebas. Tanpa model, "
-                                    "sadasanonim tetap berjalan penuh dengan regex, kamus, dan header kolom."))
+                                    "Membantu mendeteksi nama orang, lokasi, dan organisasi di paragraf bebas. Tanpa model ini, "
+                                    "sadasanonim tetap berfungsi penuh memakai regex, kamus, dan header kolom."))
         st, sv = card(4, 18)
         sh = QHBoxLayout()
         ic = QLabel()
@@ -188,10 +188,10 @@ class NerPage(Page):
         self.status = label("Belum terpasang")
         self.status.setStyleSheet(f"font-size:17px; font-weight:700; color:{C['strong']};")
         stv.addWidget(self.status)
-        stv.addWidget(label("Model NER dijadwalkan untuk rilis v0.2.x. Halaman ini sudah menyiapkan jalur unduh & "
-                            "verifikasinya.", "Muted", wrap=True))
+        stv.addWidget(label("Model NER direncanakan hadir di rilis v0.2.x. Alur unduh dan verifikasinya "
+                            "sudah disiapkan di halaman ini.", "Muted", wrap=True))
         sh.addLayout(stv, 1)
-        sh.addWidget(Badge("Hanya aturan + kamus", "umum"))
+        sh.addWidget(Badge("Mode aturan & kamus", "umum"))
         sv.addLayout(sh)
         self.body.addWidget(st)
 
@@ -200,7 +200,7 @@ class NerPage(Page):
         a, av = card(10, 20)
         av.addWidget(label("CARA 01", "MonoLabel"))
         av.addWidget(label("Unduh lewat browser", "H2"))
-        av.addWidget(label("Halaman rilis resmi dibuka di browser Anda. sadasanonim sendiri tidak mengakses jaringan.",
+        av.addWidget(label("Tautan akan dibuka di browser Anda karena sadasanonim tidak mengakses internet.",
                            "Muted", wrap=True))
         ob = button("Buka halaman rilis", icon_name="external")
         ob.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(RELEASES_URL)))
@@ -210,7 +210,7 @@ class NerPage(Page):
         b, bv = card(10, 20)
         bv.addWidget(label("CARA 02", "MonoLabel"))
         bv.addWidget(label("Impor berkas model", "H2"))
-        bv.addWidget(label("Untuk berkas yang sudah diunduh atau didistribusikan internal (lingkungan air-gapped).",
+        bv.addWidget(label("Untuk paket model yang sudah diunduh terpisah atau dibagikan di jaringan internal (air-gapped).",
                            "Muted", wrap=True))
         imp = button("Impor model…", primary=True)
         imp.clicked.connect(self.import_model)
@@ -221,16 +221,16 @@ class NerPage(Page):
 
         vc, vv = card(6, 18)
         vv.addWidget(label("Verifikasi saat impor", "H2"))
-        for n, t, d in (("01", "Format ONNX", "tidak menerima pickle/.bin yang dapat menjalankan kode"),
-                        ("02", "SHA-256 cocok", "dibandingkan dengan hash yang tertanam di rilis aplikasi"),
-                        ("03", "Tanda tangan Sigstore", "dipublikasikan dari pipeline resmi repo"),
-                        ("04", "Kompatibilitas", "versi model sesuai versi aplikasi (manifest)")):
+        for n, t, d in (("01", "Format ONNX", "menolak berkas pickle atau .bin yang bisa mengeksekusi kode"),
+                        ("02", "SHA-256 cocok", "dicocokkan dengan hash yang tertanam di rilis aplikasi"),
+                        ("03", "Tanda tangan Sigstore", "terverifikasi dari pipeline rilis resmi"),
+                        ("04", "Versi kompatibel", "versi model sesuai dengan manifest aplikasi")):
             h = QHBoxLayout()
             nl = label(n)
             nl.setStyleSheet(f"font-family:'IBM Plex Mono'; color:{C['red700']};")
             nl.setFixedWidth(28)
             h.addWidget(nl)
-            h.addWidget(label(f"<b>{t}</b> — {d}"), 1)
+            h.addWidget(label(f"<b>{t}</b>: {d}"), 1)
             vv.addLayout(h)
         self.body.addWidget(vc)
         self.body.addStretch(1)
@@ -244,17 +244,18 @@ class NerPage(Page):
             with zipfile.ZipFile(p) as z:
                 names = z.namelist()
         except zipfile.BadZipFile:
-            QMessageBox.warning(self, "sadasanonim", "Berkas bukan paket model sadasanonim.")
+            QMessageBox.warning(self, "sadasanonim", "Berkas ini bukan paket model sadasanonim (.snmodel).")
             return
         if any(n.endswith((".pkl", ".pickle", ".bin", ".pt", ".pth")) for n in names) or not any(n.endswith(".onnx") for n in names):
-            QMessageBox.warning(self, "sadasanonim", "Ditolak: model harus berformat ONNX (format pickle/PyTorch tidak diterima).")
+            QMessageBox.warning(self, "sadasanonim", "Model ditolak karena harus berformat ONNX. "
+                                                     "Format pickle atau PyTorch (.pkl, .bin, .pt) tidak diterima demi keamanan.")
             return
         digest = hashlib.sha256(p.read_bytes()).hexdigest()
         if digest not in TRUSTED_MODELS:
-            QMessageBox.warning(self, "sadasanonim", "Ditolak: hash model tidak terdaftar di rilis aplikasi ini. "
-                                                     "Gunakan model resmi yang sesuai dengan versi aplikasi.")
+            QMessageBox.warning(self, "sadasanonim", "Model ditolak karena hash-nya tidak terdaftar pada versi aplikasi ini. "
+                                                     "Gunakan paket model resmi yang sesuai.")
             return
         dest = app_home() / "model"
         dest.mkdir(exist_ok=True)
         (dest / p.name).write_bytes(p.read_bytes())
-        QMessageBox.information(self, "sadasanonim", "Model terverifikasi dan dipasang.")
+        QMessageBox.information(self, "sadasanonim", "Model berhasil diverifikasi dan dipasang.")

@@ -60,16 +60,16 @@ class Package:
         try:
             self.zf = zipfile.ZipFile(io.BytesIO(data))
         except zipfile.BadZipFile as exc:
-            raise PackageError("Berkas bukan paket Office yang valid (ZIP rusak atau terenkripsi).") from exc
+            raise PackageError("Berkas bukan dokumen Office yang valid (arsip ZIP rusak atau terenkripsi).") from exc
         total = 0
         for info in self.zf.infolist():
             total += info.file_size
             if info.compress_size and info.file_size / max(info.compress_size, 1) > MAX_RATIO and info.file_size > 50e6:
-                raise PackageError("Berkas ditolak: rasio kompresi tidak wajar (indikasi zip bomb).")
+                raise PackageError("Berkas ditolak karena rasio kompresinya tidak wajar (terindikasi zip bomb).")
         if total > MAX_TOTAL_UNCOMPRESSED:
-            raise PackageError("Berkas ditolak: ukuran isi melebihi 2 GB.")
+            raise PackageError("Berkas ditolak karena ukuran isinya melebihi 2 GB.")
         if "EncryptedPackage" in self.zf.namelist():
-            raise PackageError("Berkas dilindungi password. Buka proteksinya terlebih dahulu.")
+            raise PackageError("Berkas dilindungi password. Buka proteksinya dulu sebelum diproses.")
         self.names = self.zf.namelist()
         self._xml: dict[str, etree._Element] = {}
         self._bytes: dict[str, bytes] = {}
@@ -79,7 +79,7 @@ class Package:
     def open(cls, path: Path) -> "Package":
         data = Path(path).read_bytes()
         if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
-            raise PackageError("Berkas dilindungi password atau berformat lama (OLE). Simpan ulang sebagai .docx/.xlsx.")
+            raise PackageError("Berkas dilindungi password atau memakai format Office lama (OLE). Simpan ulang sebagai .docx atau .xlsx.")
         return cls(data, Path(path).name)
 
     # ── akses part ──────────────────────────────────────────────────────────

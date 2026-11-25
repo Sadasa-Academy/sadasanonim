@@ -23,7 +23,7 @@ class PulihkanPage(Page):
     def __init__(self, win):
         super().__init__(win)
         self.body.addWidget(heading("Alat", "Pulihkan data dari vault",
-                                    "Mengembalikan nilai asli pada berkas hasil pseudonimisasi. Hasil pemulihan selalu "
+                                    "Mengembalikan data asli pada berkas hasil pseudonimisasi. Hasilnya selalu "
                                     "disimpan sebagai berkas baru."))
         cols = QHBoxLayout()
         cols.setSpacing(16)
@@ -49,12 +49,12 @@ class PulihkanPage(Page):
         s4 = self._step_box(sv, "04", "Kategori yang dipulihkan")
         self.cat_box = QVBoxLayout()
         s4.addLayout(self.cat_box)
-        s4.addWidget(label("Kategori yang diredaksi, dimasking, atau digeneralisasi tidak dapat dipulihkan.", "Muted"))
+        s4.addWidget(label("Kategori yang memakai redaksi, masking, atau generalisasi tidak bisa dipulihkan.", "Muted"))
         inner = QWidget()
         il = QVBoxLayout(inner)
         il.setContentsMargins(20, 0, 20, 20)
-        il.addWidget(note("Pemulihan menghasilkan kembali Data Pribadi. Pastikan ada dasar pemrosesan yang sah. "
-                          "Tindakan ini dicatat di log audit (tanpa nilai data).", "warn"))
+        il.addWidget(note("Proses ini mengembalikan Data Pribadi asli. Pastikan Anda punya dasar hukum yang sah "
+                          "untuk memprosesnya. Aktivitas pemulihan tercatat di log audit tanpa menyimpan isi datanya.", "warn"))
         bh = QHBoxLayout()
         bh.addStretch(1)
         self.go_btn = button("Pulihkan ke berkas baru", primary=True)
@@ -136,7 +136,7 @@ class PulihkanPage(Page):
                                + ("" if ok else " · hash tidak cocok"), "Muted"))
             self.log_box.addWidget(box)
         if not entries:
-            self.log_box.addWidget(label("Belum ada pemulihan.", "Muted"))
+            self.log_box.addWidget(label("Belum ada riwayat pemulihan.", "Muted"))
 
     def _pick_file(self):
         f, _ = QFileDialog.getOpenFileName(self, "Berkas anonim", "", "Dokumen (*.docx *.xlsx *.xlsm *.csv *.tsv *.txt *.md *.json *.jsonl)")
@@ -170,14 +170,14 @@ class PulihkanPage(Page):
             self.hash_badge.setText(f"Hash berkas cocok dengan vault · dibuat {hdr.get('dibuat', '')[:10]}")
             self.hash_badge.set_kind("ok")
         else:
-            self.hash_badge.setText("Berkas telah berubah sejak dianonimkan (hash tidak cocok)")
+            self.hash_badge.setText("Isi berkas sudah berubah sejak disamarkan (hash tidak cocok)")
             self.hash_badge.set_kind("warn")
         self.hash_badge.show()
 
     def open_vault(self):
         vp = self.vault_edit.text()
         if not vp:
-            QMessageBox.information(self, "sadasanonim", "Pilih berkas vault terlebih dahulu.")
+            QMessageBox.information(self, "sadasanonim", "Pilih berkas vault dulu.")
             return
         try:
             self.vault = Vault.open(Path(vp), self.pw.text())
@@ -204,7 +204,7 @@ class PulihkanPage(Page):
             return
         src = Path(self.file_edit.text())
         default = src.parent / "hasil_pulih"
-        d = QFileDialog.getExistingDirectory(self, "Simpan berkas pulihan ke", str(default.parent))
+        d = QFileDialog.getExistingDirectory(self, "Pilih folder tujuan hasil pemulihan", str(default.parent))
         if not d:
             return
         cats = {cid for cid, cb in self.checks.items() if cb.isChecked()}
@@ -220,6 +220,6 @@ class PulihkanPage(Page):
         self.vault = None
         self.go_btn.setEnabled(False)
         self.refresh()
-        if QMessageBox.information(self, "sadasanonim", f"{total} nilai dipulihkan ke {res.output.name}.",
+        if QMessageBox.information(self, "sadasanonim", f"{total} nilai berhasil dipulihkan ke {res.output.name}.",
                                    QMessageBox.Open | QMessageBox.Ok) == QMessageBox.Open:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(res.output.parent)))

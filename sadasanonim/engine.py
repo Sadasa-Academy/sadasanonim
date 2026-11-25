@@ -190,8 +190,7 @@ class Session:
             if tpl:
                 res.plan = tpl.copy()
                 res.template_applied = tpl.name or "tanpa nama"
-                res.doc.note(f"Rencana dari templat '{res.template_applied}' diterapkan otomatis "
-                             "(struktur kolom sama persis).")
+                res.doc.note(f"Templat '{res.template_applied}' dipakai otomatis karena susunan kolomnya sama persis.")
                 return
         res.plan = Plan()
 
@@ -303,7 +302,7 @@ class Session:
                    technique: Optional[str] = None) -> Finding:
         seg = res.doc.get_segment(segment_id)
         if seg is None:
-            raise ValueError("Segmen tidak ditemukan.")
+            raise ValueError("Segmen teks tidak ditemukan.")
         text = seg.text
         f = Finding(start, end, text[start:end], category_id, 1.0, "manual", ("ditandai-pengguna",),
                     decision=True, technique=technique, field=seg.field, source="manual", segment_id=segment_id,
@@ -322,7 +321,7 @@ class Session:
     def apply(self, out_dir: Path, vault_path: Path | None = None, vault_password: str | None = None,
               verify: bool = True) -> list[FileResult]:
         if self.applied:
-            raise RuntimeError("Sesi ini sudah diproses. Pindai ulang untuk memproses lagi.")
+            raise RuntimeError("Sesi ini sudah selesai diproses. Pindai ulang berkas untuk memprosesnya lagi.")
         # cek izin SEBELUM memproses: jangan sampai berkas besar selesai diproses lalu gagal disimpan
         if not access.can_write_dir(Path(out_dir)):
             raise PermissionError(errno.EPERM, access.permission_message(out_dir, writing=True))
@@ -351,7 +350,7 @@ class Session:
                 res.output = None
         if vault_path and self.transformer.vault_entries:
             if not vault_password:
-                raise ValueError("Password vault diperlukan.")
+                raise ValueError("Password vault wajib diisi.")
             v = Vault(entries=dict(self.transformer.vault_entries),
                       files={r.output.name: r.sha_out for r in self.results if r.output},
                       hmac_key=self.transformer.hmac_key)
@@ -486,8 +485,8 @@ class Session:
             "sisa_setelah_verifikasi": sum(len(r.residual) for r in self.results),
             "kolom_berpotensi_pengenal": sum(1 for r in self.results for s in r.fields.values() if s.potential_identifier),
             "vault": bool(self.vault_path),
-            "status_hukum": ("pseudonim — hasil tetap Data Pribadi selama vault ada" if self.vault_path
-                             else "anonimisasi satu arah (tanpa vault)"),
+            "status_hukum": ("pseudonim (hasil tetap Data Pribadi selama vault masih ada)" if self.vault_path
+                             else "anonimisasi permanen (tanpa vault)"),
             "spesifik_dibuka_kuncinya": self.settings.unlocked_specific(),
         }
 
@@ -628,7 +627,7 @@ def _safe_error(exc: Exception) -> str:
     msg = str(exc)
     if isinstance(exc, (ValueError, OSError)) and len(msg) < 200 and "\n" not in msg:
         return msg
-    return f"Berkas tidak dapat diproses ({name})."
+    return f"Berkas tidak bisa diproses ({name})."
 
 
 __all__ = ["cleanup_stale_tmp", "Session", "FileResult", "Cancelled", "restore", "RestoreResult", "iter_findings", "Segment"]
