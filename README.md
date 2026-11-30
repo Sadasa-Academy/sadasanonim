@@ -6,6 +6,10 @@ Berkas Word dan Excel diolah langsung di level XML. Tabel, rumus, *sheet* tersem
 
 Rilis saat ini: **v0.2** (aplikasi desktop macOS dan CLI). Ringkasan dalam bahasa Inggris tersedia di [README.en.md](README.en.md).
 
+![Demo alur kerja aplikasi desktop sadasanonim](docs/media/demo.gif)
+
+*Alur kerja lengkap di aplikasi desktop: pilih berkas, atur profil UU PDP & ISO 27001, tinjau deteksi per kolom, simpan hasil, hingga laporan audit tanpa PII.*
+
 ## Prinsip keamanan dan rancangan
 
 | Prinsip | Penerapan |
@@ -138,6 +142,16 @@ Fitur utama di tahap peninjauan:
 - **Tab Temuan** (tampilan bawaan untuk Word dan teks) menampilkan tiap temuan di dalam konteks kalimatnya. Pengguna bisa menerima atau menolak per temuan, melihat pratinjau teks yang disorot, serta menandai teks secara manual.
 - **Templat struktur berkas** menyimpan aturan kolom yang sudah disusun. Jika ada berkas lain dengan susunan kolom yang sama persis, aturan tersebut langsung dipakai otomatis.
 - **Keamanan jaringan** menampilkan status App Sandbox, *kill switch*, *firewall* macOS, deteksi aplikasi pemantau jaringan (seperti LuLu atau Little Snitch), serta tombol uji mandiri (*self-test*).
+
+### Tangkapan layar
+
+| Profil & kategori — Identitas (UU PDP) | Profil & kategori — Data spesifik & ISO/IEC 27001 |
+|---|---|
+| ![Profil dan kategori identitas UU PDP](docs/media/profil-uu-pdp.jpg) | ![Profil data spesifik keuangan dan ISO 27001](docs/media/profil-iso27001.jpg) |
+
+**Laporan audit & pemeriksaan keamanan (tanpa menyalin data pribadi):**
+
+![Laporan audit sadasanonim](docs/media/laporan-audit.jpg)
 
 ## Rencana penyamaran berbasis YAML
 

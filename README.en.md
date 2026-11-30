@@ -3,6 +3,8 @@
 Offline document anonymizer for Indonesia's Personal Data Protection Law (UU PDP, Law No. 27/2022)
 and ISO/IEC 27001:2022.
 
+![sadasanonim desktop app workflow demo](docs/media/demo.gif)
+
 - Detects personal and sensitive data in **DOCX, XLSX, CSV/TSV, TXT/MD, JSON/JSONL** using labels,
   validated patterns (NIK structure, Luhn, NPWP), column headers, and dictionaries. Optional NER model planned.
 - Replaces it **without breaking formatting**: Office files are edited at the XML level, so styles,
